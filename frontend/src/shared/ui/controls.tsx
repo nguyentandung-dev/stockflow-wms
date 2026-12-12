@@ -1,3 +1,4 @@
+import { t, useLocale } from '../i18n/locale'
 import { Children, cloneElement, isValidElement, Component, useEffect, useRef, type ComponentProps, type ReactNode, type ReactElement } from 'react'
 import { isExactNumeric } from './value-presentation'
 
@@ -15,43 +16,73 @@ function tableCells(nodes: ReactNode): ReactNode {
 export class FeatureBoundary extends Component<{children:ReactNode},{failed:boolean}> {
   state={failed:false}
   static getDerivedStateFromError(){return {failed:true}}
-  render(){return this.state.failed?<ErrorState retry={()=>window.location.reload()}>This module could not be loaded. Reload to retry; saved posting identities remain available.</ErrorState>:this.props.children}
+  render(){return this.state.failed?<ErrorState retry={()=>window.location.reload()}>{t("This module could not be loaded. Reload to retry; saved posting identities remain available.")}</ErrorState>:this.props.children}
 }
 
-export function Button(props: ComponentProps<'button'>) { return <button type="button" {...props} /> }
-export function Input(props: ComponentProps<'input'>) { return <input {...props} /> }
-export function Select(props: ComponentProps<'select'>) { return <select {...props} /> }
+export function Button(props: ComponentProps<'button'>) {
+  useLocale()
+ return <button type="button" {...props} /> }
+export function Input(props: ComponentProps<'input'>) {
+  useLocale()
+ return <input {...props} /> }
+export function Select(props: ComponentProps<'select'>) {
+  useLocale()
+ return <select {...props} /> }
 export function SearchField({ label, ...props }: ComponentProps<'input'> & { label: string }) {
-  return <label>{label}<Input {...props} type="search" /></label>
+  useLocale()
+
+  return <label>{t(label)}<Input {...props} type="search" /></label>
 }
-export function Card({ children }: { children: ReactNode }) { return <section className="surface">{children}</section> }
+export function Card({ children }: { children: ReactNode }) {
+  useLocale()
+ return <section className="surface">{children}</section> }
 export function PageHeader({ title, children }: { title: string; children?: ReactNode }) {
-  useEffect(() => { document.title = title + ' | StockFlow WMS' }, [title])
+  const locale = useLocale()
+
+  useEffect(() => { document.title = title + ' | StockFlow WMS' }, [title, locale])
   return <header className="page-heading"><h1>{title}</h1>{children}</header>
 }
-export function Status({ children }: { children: ReactNode }) { return <span className="status-label" data-status={typeof children === 'string' ? children.toUpperCase() : undefined}>{children}</span> }
+export function Status({ children }: { children: ReactNode }) {
+  useLocale()
+ return <span className="status-label" data-status={typeof children === 'string' ? children.toUpperCase() : undefined}>{typeof children === 'string' ? t(children) : children}</span> }
 export function Table(props: ComponentProps<'table'>) {
-  return <div className="table-scroll" tabIndex={0} role="region" aria-label={props['aria-label'] ? `${props['aria-label']} - scroll horizontally for more columns` : 'Data table - scroll horizontally for more columns'}><table {...props}>{tableCells(props.children)}</table></div>
+  useLocale()
+
+  return <div className="table-scroll" tabIndex={0} role="region" aria-label={props['aria-label'] ? t("{0} - scroll horizontally for more columns", {0: props['aria-label']}) : t("Data table - scroll horizontally for more columns")}><table {...props}>{tableCells(props.children)}</table></div>
 }
 export function Pagination({ page, hasNext, change }: { page: number; hasNext: boolean; change: (page: number) => void }) {
-  return <nav aria-label="Pagination" className="pagination">
-    <Button disabled={page === 0} onClick={() => change(page - 1)}>Previous</Button>
-    <span aria-live="polite">Page {page + 1}</span>
-    <Button disabled={!hasNext} onClick={() => change(page + 1)}>Next</Button>
+  useLocale()
+
+  return <nav aria-label={t("Pagination")} className="pagination">
+    <Button disabled={page === 0} onClick={() => change(page - 1)}>{t("Previous")}</Button>
+    <span aria-live="polite">{t("Page ")}{page + 1}</span>
+    <Button disabled={!hasNext} onClick={() => change(page + 1)}>{t("Next")}</Button>
   </nav>
 }
 export function Notification({ children, error = false }: { children: ReactNode; error?: boolean }) {
+  useLocale()
+
   return <p className="notice" role={error ? 'alert' : 'status'}>{children}</p>
 }
-export function Loading({ children = 'Loading…' }: { children?: ReactNode }) { return <p role="status">{children}</p> }
-export function EmptyState({ children }: { children: ReactNode }) { return <Card><p>{children}</p></Card> }
+export function Loading({ children = t("Loading…") }: { children?: ReactNode }) {
+  useLocale()
+ return <p role="status">{children}</p> }
+export function EmptyState({ children }: { children: ReactNode }) {
+  useLocale()
+ return <Card><p>{children}</p></Card> }
 export function ErrorState({ children, retry }: { children: ReactNode; retry?: () => void }) {
-  return <Card><Notification error>{children}</Notification>{retry && <Button onClick={retry}>Retry</Button>}</Card>
+  useLocale()
+
+  return <Card><Notification error>{children}</Notification>{retry && <Button onClick={retry}>{t("Retry")}</Button>}</Card>
 }
 export function Unauthorized() {
-  return <><PageHeader title="Access denied" /><ErrorState>Your current permissions do not allow this page.</ErrorState></>
+  useLocale()
+
+  return <><PageHeader title={t("Access denied")} /><ErrorState>{t("Your current permissions do not allow this page.")}</ErrorState></>
 }
 export function Disclosure({ label, children }: { label: string; children: ReactNode }) {
+  useLocale()
+
   const details = useRef<HTMLDetailsElement>(null)
   return <details ref={details} className="disclosure" onBlur={event => {
     if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false
@@ -67,6 +98,8 @@ export function Disclosure({ label, children }: { label: string; children: React
   </details>
 }
 export function Dialog({ title, children, close }: { title: string; children: ReactNode; close: () => void }) {
+  useLocale()
+
   const dialog = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const element = dialog.current
@@ -74,15 +107,17 @@ export function Dialog({ title, children, close }: { title: string; children: Re
     element?.showModal()
     return () => { element?.close(); if (trigger instanceof HTMLElement) trigger.focus() }
   }, [])
-  return <dialog ref={dialog} aria-label={title} onCancel={event => { event.preventDefault(); close() }}>
-    <h2>{title}</h2>{children}
+  return <dialog ref={dialog} aria-label={t(title)} onCancel={event => { event.preventDefault(); close() }}>
+    <h2>{t(title)}</h2>{children}
   </dialog>
 }
 export function ConfirmationDialog({ title, children, confirm, close }: {
   title: string; children: ReactNode; confirm: () => void; close: () => void
 }) {
-  return <Dialog title={title} close={close}>{children}<div className="pagination">
-    <Button autoFocus className="secondary" onClick={close}>Cancel</Button>
-    <Button onClick={confirm}>Confirm</Button>
+  useLocale()
+
+  return <Dialog title={t(title)} close={close}>{children}<div className="pagination">
+    <Button autoFocus className="secondary" onClick={close}>{t("Cancel")}</Button>
+    <Button onClick={confirm}>{t("Confirm")}</Button>
   </div></Dialog>
 }

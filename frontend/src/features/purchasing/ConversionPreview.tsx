@@ -1,4 +1,5 @@
-﻿import {useState} from 'react'
+import { t, useLocale } from '../../shared/i18n/locale'
+import {useState} from 'react'
 import {useAuth} from '../auth/auth-context'
 import {Button,Notification} from '../../shared/ui/controls'
 import {query} from '../catalog/contracts'
@@ -6,6 +7,8 @@ import {catalogMessage} from '../catalog/read'
 import {decodeFacts,facts,text,type Facts} from './contracts'
 import {FactView} from './FactView'
 export function ConversionPreview({productId,unitId,quantity}:{productId:string;unitId:string;quantity:string}){
+  useLocale()
+
  const {session}=useAuth()
  const [preview,setPreview]=useState<Facts|null>(null)
  const [error,setError]=useState('')
@@ -19,7 +22,7 @@ export function ConversionPreview({productId,unitId,quantity}:{productId:string;
    setPreview(result)
   }catch(failure){setError(catalogMessage(failure))}finally{setBusy(false)}
  }
- return <div><Button className="secondary" disabled={busy||!productId||!unitId||!quantity} onClick={()=>void load()}>Preview approved conversion</Button>
-  {error&&<Notification error>{error}</Notification>}{preview&&<FactView value={preview}/>}
+ return <div><Button className="secondary" disabled={busy||!productId||!unitId||!quantity} onClick={()=>void load()}>{t("Preview approved conversion")}</Button>
+  {error&&<Notification error>{t(error)}</Notification>}{preview&&<FactView value={preview}/>}
  </div>
 }

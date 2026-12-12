@@ -41,7 +41,7 @@ describe('UI.2 exact business formatting', () => {
   expect(exactGrouped('not available')).toBe('not available')
  })
  it('shows business time with every source fractional digit and keeps unknown dates intact', () => {
-  expect(businessTimestamp('2026-12-09T20:01:02.123456Z')).toBe('10/12/2026, 03:01:02.123456 UTC+07')
+  expect(businessTimestamp('2026-12-09T20:01:02.123456Z')).toBe('10/12/2026, 03:01:02.123456 UTC+07 (Asia/Ho_Chi_Minh)')
   expect(businessTimestamp('2026-12-10')).toBe('2026-12-10')
   expect(businessTimestamp('unavailable')).toBe('unavailable')
  })

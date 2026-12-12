@@ -1,3 +1,4 @@
+import { t, useLocale } from '../../shared/i18n/locale'
 import { EntityReference } from './EntityReference'
 import { BusinessValue } from '../../shared/ui/BusinessValue'
 import { useState, type FormEvent, type ReactNode } from 'react'
@@ -46,16 +47,20 @@ function canChangeStatus(resource: Resource, row: Row, grants: string[], fixedPr
 }
 
 function LedgerLabel({ row }: { row: Row }) {
+  useLocale()
+
   return <code className="catalog-label">{String(row.sku ?? row.barcode ?? row.code ?? row.id)}</code>
 }
 
 function StatusAction({ resource, row, path, saved }: { resource: Resource; row: Row; path: Path; saved: () => void }) {
+  useLocale()
+
   const { session } = useAuth()
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const next = row.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE'
-  const verb = next === 'ACTIVE' ? 'Activate' : resource === 'barcodes' || resource === 'unit-conversions' ? 'Retire' : 'Deactivate'
+  const verb = next === 'ACTIVE' ? t("Activate") : resource === 'barcodes' || resource === 'unit-conversions' ? t("Retire") : t("Deactivate")
   async function confirm() {
     if (busy) return
     setOpen(false)
@@ -69,18 +74,20 @@ function StatusAction({ resource, row, path, saved }: { resource: Resource; row:
     finally { setBusy(false) }
   }
   return <>
-    <Button className="secondary" disabled={busy || Boolean(error)} onClick={() => setOpen(true)}>{busy ? 'Updating…' : verb}</Button>
-    {open && <ConfirmationDialog title={verb + ' record'} confirm={() => void confirm()} close={() => setOpen(false)}>
-      <p>{verb} {rowName(row)}? Existing references remain linked.</p>
+    <Button className="secondary" disabled={busy || Boolean(error)} onClick={() => setOpen(true)}>{busy ? t("Updating…") : verb}</Button>
+    {open && <ConfirmationDialog title={t(verb) + t(' record')} confirm={() => void confirm()} close={() => setOpen(false)}>
+      <p>{t(verb)} {rowName(row)}{t("? Existing references remain linked.")}</p>
     </ConfirmationDialog>}
-    {error && <><Notification error>{error}</Notification>
-      <Button className="secondary" onClick={saved}>Reload current record</Button></>}
+    {error && <><Notification error>{t(error)}</Notification>
+      <Button className="secondary" onClick={saved}>{t("Reload current record")}</Button></>}
   </>
 }
 
 function Detail({ resource, base, id, fixedProduct, revision, changed }: {
   resource: Resource; base: Path; id: string; fixedProduct: string; revision: number; changed: () => void
 }) {
+  useLocale()
+
   const grants = useGrants()
   const path = `${base}/${id}` as const
   const result = useCatalogRead(path, revision, data => decodeRow(data, resource, grants))
@@ -90,20 +97,20 @@ function Detail({ resource, base, id, fixedProduct, revision, changed }: {
   const fields = definitions[resource].fields.filter(field => !field.read || grants.includes(field.read))
   return <Card>
     <PageHeader title={rowName(row)}><Status>{display(row.status)}</Status></PageHeader>
-    <dl className="catalog-detail">{fields.map(field => <div key={field.key}><dt>{field.label}</dt>
+    <dl className="catalog-detail">{fields.map(field => <div key={field.key}><dt>{t(field.label)}</dt>
       <dd>{field.key === 'sku' || field.key === 'code' ? <LedgerLabel row={row} /> :
         field.reference && row[field.key] && grants.includes(definitions[field.reference].read) ?
           <Link to={linkTo(field.reference, String(row[field.key]))}><EntityReference resource={field.reference} id={String(row[field.key])}/></Link> :
           field.type === 'decimal' && typeof row[field.key] === 'string' ? <BusinessValue value={String(row[field.key])}/> : display(row[field.key])}</dd></div>)}
-      <div><dt>Version</dt><dd>{display(row.version)}</dd></div>
+      <div><dt>{t("Version")}</dt><dd>{display(row.version)}</dd></div>
     </dl>
     <div className="catalog-actions">
-      {canModify(resource, row, grants, fixedProduct) && <Button onClick={() => setEdit(true)}>Edit record</Button>}
+      {canModify(resource, row, grants, fixedProduct) && <Button onClick={() => setEdit(true)}>{t("Edit record")}</Button>}
       {canChangeStatus(resource, row, grants, fixedProduct) &&
         <StatusAction key={String(row.version)} resource={resource} row={row} path={path} saved={changed} />}
       {resource === 'products' && <>
-        <Link to={links.barcodes + '?product=' + id}>Manage barcodes</Link>
-        {grants.includes('UNIT_READ') && <Link to={links['unit-conversions'] + '&product=' + id}>Product conversions</Link>}
+        <Link to={links.barcodes + '?product=' + id}>{t("Manage barcodes")}</Link>
+        {grants.includes('UNIT_READ') && <Link to={links['unit-conversions'] + '&product=' + id}>{t("Product conversions")}</Link>}
       </>}
     </div>
     {edit && canModify(resource, row, grants, fixedProduct) &&
@@ -115,6 +122,8 @@ function Detail({ resource, base, id, fixedProduct, revision, changed }: {
 function CatalogList({ base, resource, product, revision, changed, ownerStatus }: {
   base: Path; resource: Resource; product: string; revision: number; changed: () => void; ownerStatus?: string
 }) {
+  useLocale()
+
   const grants = useGrants()
   const barcode = resource === 'barcodes'
   const conversion = resource === 'unit-conversions'
@@ -137,49 +146,49 @@ function CatalogList({ base, resource, product, revision, changed, ownerStatus }
   return <>
     <div className="catalog-toolbar">
       {!barcode && <form key={filterReset} className="catalog-filters" onSubmit={apply} onReset={()=>{setFilters({});setPage(0);resetFilters(n=>n+1)}}>
-        {!conversion && <label>Search<Input type="search" name="search" maxLength={80} /></label>}
-        <label>Status<Select name="status"><option value="ACTIVE">Active</option><option value="INACTIVE">Inactive</option><option value="ALL">All statuses</option></Select></label>
-        <details className="advanced-filters"><summary>More filters and sorting</summary><div className="catalog-filters"><label>Sort<Select name="sort"><option value="id,asc">Oldest first</option><option value="id,desc">Newest first</option>
-          {!conversion && <><option value={resource === 'products' ? 'sku,asc' : 'code,asc'}>Code ascending</option>
-            <option value="name,asc">Name ascending</option><option value="name,desc">Name descending</option></>}
-          {conversion && <><option value="fromUnitId,asc">From unit</option><option value="toUnitId,asc">To unit</option></>}
+        {!conversion && <label>{t("Search")}<Input type="search" name="search" maxLength={80} /></label>}
+        <label>{t("Status")}<Select name="status"><option value="ACTIVE">{t("Active")}</option><option value="INACTIVE">{t("Inactive")}</option><option value="ALL">{t("All statuses")}</option></Select></label>
+        <details className="advanced-filters"><summary>{t("More filters and sorting")}</summary><div className="catalog-filters"><label>{t("Sort")}<Select name="sort"><option value="id,asc">{t("Oldest first")}</option><option value="id,desc">{t("Newest first")}</option>
+          {!conversion && <><option value={resource === 'products' ? 'sku,asc' : 'code,asc'}>{t("Code ascending")}</option>
+            <option value="name,asc">{t("Name ascending")}</option><option value="name,desc">{t("Name descending")}</option></>}
+          {conversion && <><option value="fromUnitId,asc">{t("From unit")}</option><option value="toUnitId,asc">{t("To unit")}</option></>}
         </Select></label>
-        {resource === 'categories' && <label>Hierarchy<Select name="root"><option value="">All levels</option>
-          <option value="true">Root categories</option><option value="false">Child categories</option></Select></label>}
-        {resource === 'categories' && <ReferencePicker name="parentId" label="Direct parent" resource="categories" optional/>}
+        {resource === 'categories' && <label>{t("Hierarchy")}<Select name="root"><option value="">{t("All levels")}</option>
+          <option value="true">{t("Root categories")}</option><option value="false">{t("Child categories")}</option></Select></label>}
+        {resource === 'categories' && <ReferencePicker name="parentId" label={t("Direct parent")} resource="categories" optional/>}
         {resource === 'products' && <>
-          <ReferencePicker name="categoryId" label="Category" resource="categories" optional/>
-          <ReferencePicker name="baseUnitId" label="Base unit" resource="units" optional/>
-          <Flag name="trackBatch">Batch tracking</Flag><Flag name="trackExpiry">Expiry tracking</Flag>
+          <ReferencePicker name="categoryId" label={t("Category")} resource="categories" optional/>
+          <ReferencePicker name="baseUnitId" label={t("Base unit")} resource="units" optional/>
+          <Flag name="trackBatch">{t("Batch tracking")}</Flag><Flag name="trackExpiry">{t("Expiry tracking")}</Flag>
         </>}
         {conversion && <>
-          {!product && grants.includes('PRODUCT_READ') && <label>Conversion scope<Select name="scope">
-            <option value="ALL">All definitions</option><option value="GLOBAL">Global only</option><option value="PRODUCT">Product only</option>
+          {!product && grants.includes('PRODUCT_READ') && <label>{t("Conversion scope")}<Select name="scope">
+            <option value="ALL">{t("All definitions")}</option><option value="GLOBAL">{t("Global only")}</option><option value="PRODUCT">{t("Product only")}</option>
           </Select></label>}
-          <ReferencePicker name="fromUnitId" label="From unit" resource="units" optional/>
-          <ReferencePicker name="toUnitId" label="To unit" resource="units" optional/>
+          <ReferencePicker name="fromUnitId" label={t("From unit")} resource="units" optional/>
+          <ReferencePicker name="toUnitId" label={t("To unit")} resource="units" optional/>
         </>}
-        </div></details><Button type="submit">Apply filters</Button><Button type="reset" className="secondary">Clear filters</Button>
+        </div></details><Button type="submit">{t("Apply filters")}</Button><Button type="reset" className="secondary">{t("Clear filters")}</Button>
       </form>}
-      {createAllowed && <Button onClick={() => setForm('create')}>{barcode ? 'Register barcode' : 'Create ' + (resource === 'categories' ? 'category' : resource === 'unit-conversions' ? 'conversion' : resource.slice(0,-1))}</Button>}
+      {createAllowed && <Button onClick={() => setForm('create')}>{barcode ? t("Register barcode") : t("Create ") + (resource === 'categories' ? 'category' : resource === 'unit-conversions' ? 'conversion' : resource.slice(0,-1))}</Button>}
     </div>
-    {notice && <Notification>{notice}</Notification>}
+    {notice && <Notification>{t(notice)}</Notification>}
     {!result.data ? <ReadFeedback error={result.error} retry={result.refresh} /> : <>
-      {result.data.rows.length === 0 ? <EmptyState>No records match this view. Check the status and search filters, or create a record if permitted.</EmptyState> :
-        <Table aria-label={definitions[resource].title}>
-          <thead><tr><th scope="col">Identifier</th><th scope="col">{conversion ? 'Direction and factor' : barcode ? 'Version' : 'Name'}</th>
-            {['products','categories','suppliers','customers'].includes(resource) && <th scope="col">{resource==='products'?'Category / base unit':resource==='categories'?'Parent category':'Contact'}</th>}<th scope="col">Status</th>{barcode && <th scope="col">Actions</th>}</tr></thead>
+      {result.data.rows.length === 0 ? <EmptyState>{t("No records match this view. Check the status and search filters, or create a record if permitted.")}</EmptyState> :
+        <Table aria-label={t(definitions[resource].title)}>
+          <thead><tr><th scope="col">{t("Identifier")}</th><th scope="col">{conversion ? t("Direction and factor") : barcode ? t("Version") : t("Name")}</th>
+            {['products','categories','suppliers','customers'].includes(resource) && <th scope="col">{resource==='products'?t('Category / base unit'):resource==='categories'?t("Parent category"):t("Contact")}</th>}<th scope="col">{t("Status")}</th>{barcode && <th scope="col">{t("Actions")}</th>}</tr></thead>
           <tbody>{result.data.rows.map(row => <tr key={String(row.id)}>
             <td>{barcode ? <LedgerLabel row={row} /> : <Link to={linkTo(resource, String(row.id), product)}><LedgerLabel row={row} /></Link>}</td>
-            <td>{conversion ? <><EntityReference resource="units" id={String(row.fromUnitId)}/> to <EntityReference resource="units" id={String(row.toUnitId)}/> / factor <BusinessValue value={String(row.factor)}/><br />
-              <small>{row.productId ? <EntityReference resource="products" id={String(row.productId)}/> : 'Global'}</small></> :
+            <td>{conversion ? <><EntityReference resource="units" id={String(row.fromUnitId)}/> {t(" to ")}<EntityReference resource="units" id={String(row.toUnitId)}/> {t(" / factor ")}<BusinessValue value={String(row.factor)}/><br />
+              <small>{row.productId ? <EntityReference resource="products" id={String(row.productId)}/> : t("Global")}</small></> :
               barcode ? display(row.version) : display(row.name)}</td>
             {resource==='products'&&<td>{row.categoryId&&<EntityReference resource="categories" id={String(row.categoryId)}/>}<EntityReference resource="units" id={String(row.baseUnitId)}/></td>}
-            {resource==='categories'&&<td>{row.parentId?<EntityReference resource="categories" id={String(row.parentId)}/>:'Root category'}</td>}
+            {resource==='categories'&&<td>{row.parentId?<EntityReference resource="categories" id={String(row.parentId)}/>:t("Root category")}</td>}
             {(resource==='suppliers'||resource==='customers')&&<td>{display(row.email)}<br/>{display(row.phone)}</td>}
             <td><Status>{display(row.status)}</Status></td>
             {barcode && <td><div className="catalog-actions">
-              {canModify(resource, row, grants, product) && <Button className="secondary" onClick={() => setForm(row)}>Verify identity</Button>}
+              {canModify(resource, row, grants, product) && <Button className="secondary" onClick={() => setForm(row)}>{t("Verify identity")}</Button>}
               {canChangeStatus(resource, row, grants, product) && (row.status === 'ACTIVE' || ownerStatus === 'ACTIVE') &&
                 <StatusAction key={String(row.version)} resource={resource} row={row}
                   path={`${base}/${row.id}`} saved={changed} />}
@@ -195,16 +204,20 @@ function CatalogList({ base, resource, product, revision, changed, ownerStatus }
 }
 
 function Flag({ name, children }: { name: string; children: ReactNode }) {
-  return <label>{children}<Select name={name}><option value="">Either</option>
-    <option value="true">Yes</option><option value="false">No</option></Select></label>
+  useLocale()
+
+  return <label>{children}<Select name={name}><option value="">{t("Either")}</option>
+    <option value="true">{t("Yes")}</option><option value="false">{t("No")}</option></Select></label>
 }
 
 function IdentifierLookup({ barcode }: { barcode: boolean }) {
+  useLocale()
+
   const grants = useGrants()
   const [value, setValue] = useState('')
   const [attempt, retry] = useState(0)
   const [error, setError] = useState('')
-  const label = barcode ? 'Exact barcode' : 'SKU'
+  const label = barcode ? t("Exact barcode") : 'SKU'
   const result = useCatalogRead(value ? barcode ? query('/products/barcode', { barcode: value }) :
     `/products/sku/${encodeURIComponent(value)}` : null, attempt,
   data => barcode ? decodeRow(data, 'barcodes', grants, ['sku', 'name', 'productId', 'baseUnitCode']) :
@@ -214,7 +227,7 @@ function IdentifierLookup({ barcode }: { barcode: boolean }) {
     const input = String(new FormData(event.currentTarget).get('lookup') ?? '')
     if (barcode ? (!input.trim() || [...input.trim()].length > 128) :
       !/^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/.test(input.trim())) {
-      setError('Check the identifier format.')
+      setError(t("Check the identifier format."))
       setValue('')
       return
     }
@@ -223,9 +236,9 @@ function IdentifierLookup({ barcode }: { barcode: boolean }) {
     retry(n => n + 1)
   }
   return <Card>
-    <form className="catalog-filters" onSubmit={submit}><label>{label}<Input name="lookup" required /></label>
-      <Button type="submit">Look up</Button></form>
-    {error && <Notification error>{error}</Notification>}
+    <form className="catalog-filters" onSubmit={submit}><label>{t(label)}<Input name="lookup" required /></label>
+      <Button type="submit">{t("Look up")}</Button></form>
+    {error && <Notification error>{t(error)}</Notification>}
     {value && (result.data ? <p><Link to={linkTo('products', String(result.data.productId ?? result.data.id))}>
       {display(result.data.sku)} · {display(result.data.name)}</Link>
       {barcode && <> · <LedgerLabel row={result.data} /> · {display(result.data.baseUnitCode)}</>}</p> :
@@ -235,6 +248,8 @@ function IdentifierLookup({ barcode }: { barcode: boolean }) {
 
 type Tree = { row: Row; children: Tree[] }
 function CategoryTree({ revision }: { revision: number }) {
+  useLocale()
+
   const grants = useGrants()
   function decode(value: unknown): Tree[] {
     if (!Array.isArray(value)) throw new TypeError()
@@ -247,13 +262,15 @@ function CategoryTree({ revision }: { revision: number }) {
       {children.length > 0 && nodes(children)}
     </li>)}</ul>
   }
-  return <Card><h2>Active category tree</h2>
+  return <Card><h2>{t("Active category tree")}</h2>
     {!result.data ? <ReadFeedback error={result.error} retry={result.refresh} /> :
-      result.data.length ? <div className="category-tree">{nodes(result.data)}</div> : <p>No active categories.</p>}
+      result.data.length ? <div className="category-tree">{nodes(result.data)}</div> : <p>{t("No active categories.")}</p>}
   </Card>
 }
 
 function Preview({ product }: { product: string }) {
+  useLocale()
+
   const grants = useGrants()
   const [path, setPath] = useState<Path | null>(null)
   const [revision, refresh] = useState(0)
@@ -267,38 +284,41 @@ function Preview({ product }: { product: string }) {
       const quantity = exactDecimal(String(values.get('quantity')), 14, 6).value
       const from = safeId(String(values.get('fromUnitId')))
       const to = safeId(String(values.get('toUnitId')))
-      if (!from || !to) throw new Error('Choose both units.')
+      if (!from || !to) throw new Error(t("Choose both units."))
       setPath(query('/unit-conversions/quantity', { fromUnitId: from, toUnitId: to, quantity, productId: product }))
       refresh(n => n + 1)
       setError('')
     } catch (failure) {
       setPath(null)
-      setError(failure instanceof Error ? failure.message : 'Check preview values.')
+      setError(failure instanceof Error ? failure.message : t("Check preview values."))
     }
   }
-  return <Card><h2>Quantity preview</h2><form className="catalog-filters" onSubmit={submit}>
-    <ReferencePicker name="fromUnitId" label="From unit" resource="units" />
-    <ReferencePicker name="toUnitId" label="To unit" resource="units" />
-    <label>Quantity<Input name="quantity" inputMode="decimal" required /></label><Button type="submit">Preview quantity</Button>
+  return <Card><h2>{t("Quantity preview")}</h2><form className="catalog-filters" onSubmit={submit}>
+    <ReferencePicker name="fromUnitId" label={t("From unit")} resource="units" />
+    <ReferencePicker name="toUnitId" label={t("To unit")} resource="units" />
+    <label>{t("Quantity")}<Input name="quantity" inputMode="decimal" required /></label><Button type="submit">{t("Preview quantity")}</Button>
   </form>
-    {error && <Notification error>{error}</Notification>}
-    {path && (result.data ? <p role="status"><strong>{display(result.data.targetQuantity)}</strong> · {display(result.data.direction)} ·
-      factor {display(result.data.factor)} · definition {display(result.data.conversionId)} / version {display(result.data.conversionVersion)}</p> :
+    {error && <Notification error>{t(error)}</Notification>}
+    {path && (result.data ? <p role="status"><strong>{display(result.data.targetQuantity)}</strong> · {display(result.data.direction)} {t(" · factor ")}{display(result.data.factor)} {t(" · definition ")}{display(result.data.conversionId)} {t(" / version ")}{display(result.data.conversionVersion)}</p> :
       <ReadFeedback error={result.error} retry={result.refresh} />)}
   </Card>
 }
 
 function ProductContext({ product, children, revision }: { product: string; revision: number; children: (row: Row) => ReactNode }) {
+  useLocale()
+
   const grants = useGrants()
   const result = useCatalogRead(product ? `/products/${product}` : null, revision, data => decodeRow(data, 'products', []))
   // The owner context is identification only. Prices are never retained here.
-  if (!grants.includes('PRODUCT_READ')) return <EmptyState>Product read access is required.</EmptyState>
-  if (!product) return <EmptyState>Select a product to view and register its barcodes.</EmptyState>
+  if (!grants.includes('PRODUCT_READ')) return <EmptyState>{t("Product read access is required.")}</EmptyState>
+  if (!product) return <EmptyState>{t("Select a product to view and register its barcodes.")}</EmptyState>
   return result.data ? <>{children(result.data)}</> : <ReadFeedback error={result.error} retry={result.refresh} />
 }
 
 
 export function CatalogPage({ module }: { module: Exclude<Resource, 'unit-conversions' | 'warehouses' | 'locations'> }) {
+  useLocale()
+
   const grants = useGrants()
   const [params, setParams] = useSearchParams()
   const [revision, refresh] = useState(0)
@@ -320,17 +340,17 @@ export function CatalogPage({ module }: { module: Exclude<Resource, 'unit-conver
     setParams(next)
   }
   return <>
-    <PageHeader title={definitions[resource].title}><Status>Company-wide</Status></PageHeader>
-    {module === 'units' && <nav className="catalog-actions" aria-label="Unit views">
-      <Link to={links.units}>Units</Link><Link to={links['unit-conversions']}>Unit conversions</Link>
+    <PageHeader title={t(definitions[resource].title)}><Status>{t("Company-wide")}</Status></PageHeader>
+    {module === 'units' && <nav className="catalog-actions" aria-label={t("Unit views")}>
+      <Link to={links.units}>{t("Units")}</Link><Link to={links['unit-conversions']}>{t("Unit conversions")}</Link>
     </nav>}
-    {rawId && !id || rawProduct && !product ? <EmptyState>The record identifier is invalid.</EmptyState> :
-      product && !grants.includes('PRODUCT_READ') ? <EmptyState>Product read access is required for this scope.</EmptyState> :
+    {rawId && !id || rawProduct && !product ? <EmptyState>{t("The record identifier is invalid.")}</EmptyState> :
+      product && !grants.includes('PRODUCT_READ') ? <EmptyState>{t("Product read access is required for this scope.")}</EmptyState> :
       resource === 'barcodes' ? <>
         <IdentifierLookup barcode />
         <Card><form onSubmit={setProduct} className="catalog-filters">
-          <ReferencePicker key={product} name="owner" label="Barcode owner" resource="products" value={product} />
-          <Button type="submit">Open product barcodes</Button>
+          <ReferencePicker key={product} name="owner" label={t("Barcode owner")} resource="products" value={product} />
+          <Button type="submit">{t("Open product barcodes")}</Button>
         </form></Card>
         <ProductContext product={product} revision={revision}>{owner => <>
           <h2>{rowName(owner)} · <LedgerLabel row={owner} /></h2>
@@ -338,18 +358,18 @@ export function CatalogPage({ module }: { module: Exclude<Resource, 'unit-conver
             product={product} ownerStatus={String(owner.status)} revision={revision} changed={changed} />
         </>}</ProductContext>
       </> : id ? <>
-        <p><Link to={listPath}>Back to {definitions[resource].title.toLowerCase()}</Link></p>
+        <p><Link to={listPath}>{t("Back to ")}{t(definitions[resource].title.toLowerCase())}</Link></p>
         <Detail key={id} resource={resource} base={base} id={id} fixedProduct={product} revision={revision} changed={changed} />
       </> : <>
-        {module === 'products' && <details><summary>Exact SKU lookup</summary><IdentifierLookup barcode={false} /></details>}
-        {module === 'categories' && <details><summary>Browse category tree</summary>
+        {module === 'products' && <details><summary>{t("Exact SKU lookup")}</summary><IdentifierLookup barcode={false} /></details>}
+        {module === 'categories' && <details><summary>{t("Browse category tree")}</summary>
           <CategoryTree revision={revision} /></details>}
         {conversion && <>
           {grants.includes('PRODUCT_READ') && <Card><form onSubmit={setProduct} className="catalog-filters">
-            <ReferencePicker key={product} name="owner" label="Conversion product" resource="products" value={product} optional />
-            <Button type="submit">Set product scope</Button>
+            <ReferencePicker key={product} name="owner" label={t("Conversion product")} resource="products" value={product} optional />
+            <Button type="submit">{t("Set product scope")}</Button>
           </form></Card>}
-          <details><summary>Preview an exact quantity conversion</summary><Preview key={product} product={product} /></details>
+          <details><summary>{t("Preview an exact quantity conversion")}</summary><Preview key={product} product={product} /></details>
         </>}
         <CatalogList key={resource + product} base={base} resource={resource} product={product} revision={revision} changed={changed} />
       </>}

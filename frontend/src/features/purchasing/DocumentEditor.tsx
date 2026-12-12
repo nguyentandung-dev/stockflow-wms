@@ -1,3 +1,4 @@
+import { t, useLocale } from '../../shared/i18n/locale'
 import { ScopedWarehousePicker } from '../catalog/ScopedWarehousePicker'
 import { DocumentCell, SourceLineOption } from './DocumentView'
 import { ConversionPreview } from './ConversionPreview'
@@ -20,6 +21,8 @@ function draftLines(kind:Kind,detail?:Facts):DraftLine[]{
    ...line,...facts(line.conversion)}}))
 }
 export function DocumentEditor({kind,detail,sourceId,close,saved}:{kind:Kind;detail?:Facts;sourceId?:string;close:()=>void;saved:(id:string)=>void}){
+  useLocale()
+
  const {session,state}=useAuth()
  const grants=state.status==='authenticated'?state.user.permissions:[]
  const scope=useWarehouseScope()
@@ -66,7 +69,7 @@ export function DocumentEditor({kind,detail,sourceId,close,saved}:{kind:Kind;det
     if(receipt){
       if(!header)body.purchaseOrderId=int64(source)
       const date=String(data.get('receivedAt')??'')
-      if(date) {if(!Number.isFinite(Date.parse(date))||!/(Z|[+-]\d\d:\d\d)$/.test(date))throw new Error('Use an ISO receipt timestamp with an offset.');body.receivedAt=date}
+      if(date) {if(!Number.isFinite(Date.parse(date))||!/(Z|[+-]\d\d:\d\d)$/.test(date))throw new Error(t("Use an ISO receipt timestamp with an offset."));body.receivedAt=date}
       else if(header)body.clearReceivedAt=true
     }else{
       const warehouse=String(data.get('warehouseId'))
@@ -99,49 +102,49 @@ export function DocumentEditor({kind,detail,sourceId,close,saved}:{kind:Kind;det
     requestAnimationFrame(()=>summary.current?.focus())
   }finally{setBusy(false)}
  }
- return <Dialog title={(header?'Edit ':'Create ')+(receipt?'goods receipt':sales?'sales order':'purchase order')} close={requestClose}>
-   {(discard||blocker.state==='blocked')&&<div className="notice"><p>Discard unsaved changes?</p>
-     <Button onClick={()=>{unsaved.current=false;if(blocker.state==='blocked')blocker.proceed();close()}}>Discard changes</Button>{' '}
-     <Button onClick={()=>{setDiscard(false);if(blocker.state==='blocked')blocker.reset()}}>Keep editing</Button></div>}
+ return <Dialog title={(header?t("Edit "):t("Create "))+(receipt?t("goods receipt"):sales?t("sales order"):t("purchase order"))} close={requestClose}>
+   {(discard||blocker.state==='blocked')&&<div className="notice"><p>{t("Discard unsaved changes?")}</p>
+     <Button onClick={()=>{unsaved.current=false;if(blocker.state==='blocked')blocker.proceed();close()}}>{t("Discard changes")}</Button>{' '}
+     <Button onClick={()=>{setDiscard(false);if(blocker.state==='blocked')blocker.reset()}}>{t("Keep editing")}</Button></div>}
    <form className="document-editor" onSubmit={save} onChange={event=>{if(event.target instanceof HTMLInputElement&&event.target.type==='search')return;unsaved.current=true;setDirty(true)}}>
     <fieldset disabled={busy||discard||blocker.state==='blocked'} className="catalog-fields">
-      {receipt?<OrderPicker name="sourceOrder" label="Confirmed purchase order ID" warehouse={scope.selection} value={source} disabled={Boolean(header||sourceId)} onPick={value=>{setSource(value);setLines([])}}/>:<>
-       <ScopedWarehousePicker name="warehouseId" label="Warehouse" value={draftWarehouse} onPick={setDraftWarehouse}/>
-       <ReferencePicker name={sales?'customerId':'supplierId'} label={sales?'Customer':'Supplier'} resource={sales?'customers':'suppliers'} value={text(header?.[sales?'customerId':'supplierId'])} disabled={Boolean(header&&!commercial)}/>
+      {receipt?<OrderPicker name="sourceOrder" label={t("Confirmed purchase order ID")} warehouse={scope.selection} value={source} disabled={Boolean(header||sourceId)} onPick={value=>{setSource(value);setLines([])}}/>:<>
+       <ScopedWarehousePicker name="warehouseId" label={t("Warehouse")} value={draftWarehouse} onPick={setDraftWarehouse}/>
+       <ReferencePicker name={sales?'customerId':'supplierId'} label={sales?t("Customer"):t("Supplier")} resource={sales?'customers':'suppliers'} value={text(header?.[sales?'customerId':'supplierId'])} disabled={Boolean(header&&!commercial)}/>
       </>}
-      <label>{receipt?'Received at (ISO offset)':sales?'Requested delivery':'Expected delivery'}<Input name={receipt?'receivedAt':sales?'requestedDeliveryOn':'expectedDeliveryOn'} type={receipt?'text':'date'}
+      <label>{receipt?t("Received at (ISO offset)"):sales?t("Requested delivery"):t("Expected delivery")}<Input name={receipt?'receivedAt':sales?'requestedDeliveryOn':'expectedDeliveryOn'} type={receipt?'text':'date'}
         defaultValue={text(header?.[receipt?'receivedAt':sales?'requestedDeliveryOn':'expectedDeliveryOn'])}/></label>
-      <label>Note<textarea name="note" maxLength={2000} defaultValue={text(header?.note)}/></label>
+      <label>{t("Note")}<textarea name="note" maxLength={2000} defaultValue={text(header?.note)}/></label>
     </fieldset>
     {receipt&&order&&<div className="document-context"><DocumentCell field="warehouseId" value={order.warehouseId}/><DocumentCell field="supplierId" value={order.supplierId}/><DocumentCell field="status" value={order.status}/></div>}
     {receipt&&Boolean(sourceResult.error)&&<Notification error>{catalogMessage(sourceResult.error)}</Notification>}
-    {receipt&&fulfillment.data&&<details><summary>Authoritative ordered, posted and outstanding quantities</summary><FactView value={fulfillment.data}/></details>}
-    {receipt&&grants.includes('BATCH_READ')&&<p><Link to="/workspace/batches" target="_blank" rel="noopener">Look up existing authorized batches</Link></p>}
-    <h2>Document lines</h2>
+    {receipt&&fulfillment.data&&<details><summary>{t("Authoritative ordered, posted and outstanding quantities")}</summary><FactView value={fulfillment.data}/></details>}
+    {receipt&&grants.includes('BATCH_READ')&&<p><Link to="/workspace/batches" target="_blank" rel="noopener">{t("Look up existing authorized batches")}</Link></p>}
+    <h2>{t("Document lines")}</h2>
     {lines.map((line,index)=><fieldset key={line.key} disabled={busy||blocked} className="surface document-line-editor" aria-describedby={error?'purchasing-editor-error':undefined}>
-      <legend>Line {index+1}{line.original?' · ID '+text(line.original.id):' · New'}</legend>
+      <legend>{t("Line ")}{index+1}{line.original?t(" · ID ")+text(line.original.id):t(" · New")}</legend>
       {receipt?<>
-        <label>Source purchase order line<Select aria-label="Source purchase order line" required value={text(line.values.purchaseOrderLineId)}
+        <label>{t("Source purchase order line")}<Select aria-label={t("Source purchase order line")} required value={text(line.values.purchaseOrderLineId)}
           disabled={Boolean(line.original)} onChange={event=>update(line.key,'purchaseOrderLineId',event.target.value)}>
-          <option value="">Select source line</option>{sourceLines.map(item=><SourceLineOption key={text(item.id)} line={item}/>)}</Select></label>
-        <LocationPicker name={'location-'+line.key} label="Receipt location" warehouse={text(order?.warehouseId)} value={text(line.values.locationId)} onPick={value=>update(line.key,'locationId',value)}/>
-        <BatchPicker name={'batch-'+line.key} label="Batch (tracked products)" warehouse={text(order?.warehouseId)} product={text(sourceLines.find(item=>item.id===line.values.purchaseOrderLineId)?.productId)} optional value={text(line.values.batchId)} onPick={value=>update(line.key,'batchId',value)}/>
-      </>:<ReferencePicker name={'product-'+line.key} label="Product" resource="products" value={text(line.values.productId)} disabled={!commercial} onPick={value=>update(line.key,'productId',value)}/>}
-      <ReferencePicker name={'unit-'+line.key} label={receipt?'Entered unit ID':'Order unit ID'} resource="units" disabled={!receipt&&!commercial} value={text(line.values[receipt?'enteredUnitId':'orderUnitId'])} onPick={value=>update(line.key,receipt?'enteredUnitId':'orderUnitId',value)}/>
-      <label>Quantity<Input required inputMode="decimal" value={text(line.values[receipt?'enteredQuantity':'quantity'])}
+          <option value="">{t("Select source line")}</option>{sourceLines.map(item=><SourceLineOption key={text(item.id)} line={item}/>)}</Select></label>
+        <LocationPicker name={'location-'+line.key} label={t("Receipt location")} warehouse={text(order?.warehouseId)} value={text(line.values.locationId)} onPick={value=>update(line.key,'locationId',value)}/>
+        <BatchPicker name={'batch-'+line.key} label={t("Batch (tracked products)")} warehouse={text(order?.warehouseId)} product={text(sourceLines.find(item=>item.id===line.values.purchaseOrderLineId)?.productId)} optional value={text(line.values.batchId)} onPick={value=>update(line.key,'batchId',value)}/>
+      </>:<ReferencePicker name={'product-'+line.key} label={t("Product")} resource="products" value={text(line.values.productId)} disabled={!commercial} onPick={value=>update(line.key,'productId',value)}/>}
+      <ReferencePicker name={'unit-'+line.key} label={receipt?t("Entered unit ID"):t("Order unit ID")} resource="units" disabled={!receipt&&!commercial} value={text(line.values[receipt?'enteredUnitId':'orderUnitId'])} onPick={value=>update(line.key,receipt?'enteredUnitId':'orderUnitId',value)}/>
+      <label>{t("Quantity")}<Input required inputMode="decimal" value={text(line.values[receipt?'enteredQuantity':'quantity'])}
         onChange={event=>update(line.key,receipt?'enteredQuantity':'quantity',event.target.value)}/></label>
-      {!receipt&&commercial&&<label>{sales?'Sales':'Purchase'} unit price (VND)<Input required={!line.original} inputMode="decimal" value={text(line.values.unitPrice)}
+      {!receipt&&commercial&&<label>{sales?t("Sales"):t("Purchase")} {t(" unit price (VND)")}<Input required={!line.original} inputMode="decimal" value={text(line.values.unitPrice)}
         onChange={event=>update(line.key,'unitPrice',event.target.value)}/></label>}
       {resolve&&<ConversionPreview key={JSON.stringify(line.values)} productId={receipt?text(sourceLines.find(item=>item.id===line.values.purchaseOrderLineId)?.productId):text(line.values.productId)}
         unitId={text(line.values[receipt?'enteredUnitId':'orderUnitId'])} quantity={text(line.values[receipt?'enteredQuantity':'quantity'])}/>}
-      {line.original&&<details><summary>Saved conversion snapshot</summary><FactView value={receipt?facts(line.original.conversion):line.original}/></details>}
-      <Button className="secondary" onClick={()=>{unsaved.current=true;setDirty(true);if(line.original)setRemoved(ids=>[...ids,text(line.original!.id)]);setLines(current=>current.filter(item=>item.key!==line.key))}}>Remove line</Button>
+      {line.original&&<details><summary>{t("Saved conversion snapshot")}</summary><FactView value={receipt?facts(line.original.conversion):line.original}/></details>}
+      <Button className="secondary" onClick={()=>{unsaved.current=true;setDirty(true);if(line.original)setRemoved(ids=>[...ids,text(line.original!.id)]);setLines(current=>current.filter(item=>item.key!==line.key))}}>{t("Remove line")}</Button>
     </fieldset>)}
-    {resolve&&(receipt||commercial)&&<Button disabled={busy||lines.length>=200||receipt&&order?.status!=='CONFIRMED'} onClick={()=>{unsaved.current=true;setDirty(true);setLines(current=>[...current,{key:crypto.randomUUID(),values:{}}])}}>Add line</Button>}
-    {error&&<div id="purchasing-editor-error" ref={summary} tabIndex={-1}><Notification error>{error}</Notification></div>}
-    <div className="catalog-actions document-editor-actions"><Button type="submit" disabled={busy||blocked}>{busy?'Saving…':'Save draft'}</Button>
-      <Button disabled={busy} className="secondary" onClick={requestClose}>Cancel</Button>
-      {blocked&&<p>Close this editor and reload the current document before reviewing another attempt.</p>}
+    {resolve&&(receipt||commercial)&&<Button disabled={busy||lines.length>=200||receipt&&order?.status!=='CONFIRMED'} onClick={()=>{unsaved.current=true;setDirty(true);setLines(current=>[...current,{key:crypto.randomUUID(),values:{}}])}}>{t("Add line")}</Button>}
+    {error&&<div id="purchasing-editor-error" ref={summary} tabIndex={-1}><Notification error>{t(error)}</Notification></div>}
+    <div className="catalog-actions document-editor-actions"><Button type="submit" disabled={busy||blocked}>{busy?t("Saving…"):t("Save draft")}</Button>
+      <Button disabled={busy} className="secondary" onClick={requestClose}>{t("Cancel")}</Button>
+      {blocked&&<p>{t("Close this editor and reload the current document before reviewing another attempt.")}</p>}
     </div>
    </form>
  </Dialog>

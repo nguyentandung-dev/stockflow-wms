@@ -1,4 +1,5 @@
-﻿import {decodeFacts,facts,type Fact,type Facts} from '../purchasing/contracts'
+import { t } from '../../shared/i18n/locale'
+import {decodeFacts,facts,type Fact,type Facts} from '../purchasing/contracts'
 import {int64} from '../../shared/api/numbers'
 import {exactDecimal} from '../catalog/contracts'
 export function countFacts(value:unknown,expected=false):Facts{
@@ -7,7 +8,7 @@ export function countFacts(value:unknown,expected=false):Facts{
 }
 export function coordinate(values:Record<string,string>){return {locationId:int64(values.locationId),productId:int64(values.productId),batchId:values.batchId?int64(values.batchId):null}}
 export function observation(quantity:string,evidence:string){
- if(!quantity.trim()||!evidence.trim()||evidence.length>200)throw new Error('Enter an explicit quantity (including zero) and evidence reference.')
+ if(!quantity.trim()||!evidence.trim()||evidence.length>200)throw new Error(t("Enter an explicit quantity (including zero) and evidence reference."))
  return {quantity:exactDecimal(quantity,14,6),evidence:evidence.trim()}
 }
 export function independent(session:Facts,line:Facts,userId:string,attempts:Facts[]){

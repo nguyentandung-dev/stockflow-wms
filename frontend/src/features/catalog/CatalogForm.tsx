@@ -1,3 +1,4 @@
+import { t, useLocale } from '../../shared/i18n/locale'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useBlocker } from 'react-router'
 import { Button, Dialog, Input, Notification } from '../../shared/ui/controls'
@@ -10,17 +11,19 @@ export {ReferencePicker} from './Lookup'
 import {ReferencePicker} from './Lookup'
 
 function EditorField({ field, row, canSee, error }: { field: Field; row: Row | null; canSee: boolean; error?: string }) {
+  useLocale()
+
   const value = canSee ? row?.[field.key] : undefined
   const initial = value == null ? (field.key === 'minStock' ? '0' : '') : String(value)
   const control = { name: field.key, 'aria-invalid': Boolean(error), 'aria-describedby': error ? field.key + '-error' : undefined }
-  if (field.reference) return <ReferencePicker name={field.key} label={field.label} resource={field.reference}
+  if (field.reference) return <ReferencePicker name={field.key} label={t(field.label)} resource={field.reference}
     value={initial} optional={field.optional} excluded={field.key === 'parentId' ? String(row?.id ?? '') : undefined}
     invalid={Boolean(error)} describedBy={error ? field.key + '-error' : undefined} />
   if (field.type === 'check') return <label className="catalog-check">
-    <Input {...control} type="checkbox" defaultChecked={value === true} />{field.label}
+    <Input {...control} type="checkbox" defaultChecked={value === true} />{t(field.label)}
   </label>
-  if (field.type === 'area') return <label>{field.label}<textarea {...control} defaultValue={initial} maxLength={field.max} /></label>
-  return <label>{field.label}{!canSee && <small>Leave blank to preserve the current value.</small>}
+  if (field.type === 'area') return <label>{t(field.label)}<textarea {...control} defaultValue={initial} maxLength={field.max} /></label>
+  return <label>{t(field.label)}{!canSee && <small>{t("Leave blank to preserve the current value.")}</small>}
     <Input {...control} type={field.type === 'email' || field.type === 'tel' ? field.type : 'text'}
       required={!field.optional} defaultValue={initial} readOnly={field.type === 'barcode' && Boolean(row)}
       maxLength={field.type === 'decimal' || field.type === 'barcode' ? undefined : field.max}
@@ -31,6 +34,8 @@ function EditorField({ field, row, canSee, error }: { field: Field; row: Row | n
 export function CatalogForm({ resource, row, path, fixedProduct, close, saved, reload }: {
   resource: Resource; row: Row | null; path: Path; fixedProduct?: string; close: () => void; saved: () => void; reload: () => void
 }) {
+  useLocale()
+
   const { session, state } = useAuth()
   const grants = state.status === 'authenticated' ? state.user.permissions : []
   const [dirty, setDirty] = useState(false)
@@ -60,7 +65,7 @@ export function CatalogForm({ resource, row, path, fixedProduct, close, saved, r
     const created = payload(resource, fields, new FormData(event.currentTarget), row, fixedProduct)
     setFieldsError(created.errors)
     if (Object.keys(created.errors).length) {
-      setError('Review the highlighted fields.')
+      setError(t("Review the highlighted fields."))
       requestAnimationFrame(() => summary.current?.focus())
       return
     }
@@ -75,11 +80,11 @@ export function CatalogForm({ resource, row, path, fixedProduct, close, saved, r
       requestAnimationFrame(() => summary.current?.focus())
     } finally { setBusy(false) }
   }
-  return <Dialog title={resource === 'barcodes' && row ? 'Verify barcode identity' : row ? 'Edit record' : 'Create record'} close={requestClose}>
+  return <Dialog title={resource === 'barcodes' && row ? t("Verify barcode identity") : row ? t("Edit record") : t("Create record")} close={requestClose}>
     {(discard || blocker.state === 'blocked') && <div className="notice">
-      <p>Discard unsaved changes?</p>
-      <Button onClick={() => { if (blocker.state === 'blocked') blocker.proceed(); close() }}>Discard changes</Button>{' '}
-      <Button className="secondary" onClick={() => { setDiscard(false); if (blocker.state === 'blocked') blocker.reset() }}>Keep editing</Button>
+      <p>{t("Discard unsaved changes?")}</p>
+      <Button onClick={() => { if (blocker.state === 'blocked') blocker.proceed(); close() }}>{t("Discard changes")}</Button>{' '}
+      <Button className="secondary" onClick={() => { setDiscard(false); if (blocker.state === 'blocked') blocker.reset() }}>{t("Keep editing")}</Button>
     </div>}
     <form onSubmit={save} onChange={event => { if(event.target instanceof HTMLInputElement && event.target.type==='search')return; setDirty(true) }}>
       <fieldset disabled={busy || discard || blocker.state === 'blocked'} className="catalog-fields">
@@ -88,13 +93,13 @@ export function CatalogForm({ resource, row, path, fixedProduct, close, saved, r
           {fieldsError[field.key] && <small id={field.key + '-error'} className="field-error">{fieldsError[field.key]}</small>}
         </div>)}
       </fieldset>
-      {error && <div ref={summary} tabIndex={-1}><Notification error>{error}</Notification></div>}
+      {error && <div ref={summary} tabIndex={-1}><Notification error>{t(error)}</Notification></div>}
       <div className="catalog-actions">
         <Button type="submit" disabled={busy || needsReload || discard || blocker.state === 'blocked'}>
-          {busy ? 'Saving…' : resource === 'barcodes' && row ? 'Verify identity' : 'Save'}
+          {busy ? t("Saving…") : resource === 'barcodes' && row ? t("Verify identity") : t("Save")}
         </Button>
-        <Button className="secondary" disabled={busy} onClick={requestClose}>Cancel</Button>
-        {needsReload && <Button className="secondary" onClick={reload}>Discard edits and reload</Button>}
+        <Button className="secondary" disabled={busy} onClick={requestClose}>{t("Cancel")}</Button>
+        {needsReload && <Button className="secondary" onClick={reload}>{t("Discard edits and reload")}</Button>}
       </div>
     </form>
   </Dialog>

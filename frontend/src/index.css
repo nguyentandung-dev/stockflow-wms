@@ -50,6 +50,9 @@ input { width: 100%; color: inherit; background: #fff; }
 .login-password-control { position:relative; }
 .login-password-control input { padding-right:52px; }
 .login-password-control input::-ms-reveal { display:none; }
+.language-select { display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:.875rem; }
+.language-select select { min-height:44px; max-width:100%; border:1px solid #4b5055; border-radius:4px; background:#fff; color:#25282b; padding:8px; font:inherit; }
+.security-panel > .language-select { margin-bottom:20px; align-self:flex-end; }
 .login-password-toggle { position:absolute; right:1px; top:1px; bottom:1px; display:flex; align-items:center; justify-content:center; width:44px; min-height:0; padding:0; border:0; background:transparent; color:var(--steel, #4b5055); }
 .login-password-toggle:hover { background:var(--warehouse-gray, #f1f2f3); }
 .login-password-toggle:focus-visible { outline-offset:-4px; }
@@ -71,3 +74,8 @@ dd { margin: 0 0 12px; overflow-wrap: anywhere; }
 @media(max-width:768px) { .warehouse-panel::after { display:none; } }
 .security-layout { background:#f1f2f3; }
 @media(max-width:768px) { .security-panel { min-height:calc(100dvh - 112px); } }
+
+html[lang="vi"] .warehouse-panel::after { content:"STOCKFLOW / VẬN HÀNH KHO"; }
+.dashboard-banner > * { min-width:0; overflow-wrap:anywhere; }
+.dashboard-banner .exact-value { white-space:normal; overflow-wrap:anywhere; }
+.exact-value.business-timestamp { white-space:normal; overflow-wrap:anywhere; }

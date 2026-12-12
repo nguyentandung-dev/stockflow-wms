@@ -1,3 +1,4 @@
+import { useLocale } from '../shared/i18n/locale'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import type { CurrentUser } from '../features/auth/contracts'
 import { useAuth } from '../features/auth/auth-context'
@@ -6,6 +7,8 @@ import { decodeWarehousePage, eligibleScope, WarehouseContext, warehouseQueryKey
 type Result = { status: 'loading' | 'ready' | 'error' | 'unavailable'; options: Warehouse[] }
 
 export function WarehouseProvider({ user, allowAll, children }: { user: CurrentUser; allowAll: boolean; children: ReactNode }) {
+  useLocale()
+
   const { session } = useAuth()
   const generation = useId()
   const discover = user.permissions.includes('WAREHOUSE_READ') &&

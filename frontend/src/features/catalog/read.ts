@@ -1,3 +1,4 @@
+import { t } from '../../shared/i18n/locale'
 import { useEffect, useEffectEvent, useState } from 'react'
 import { ApiError } from '../../shared/api/client'
 import { useAuth } from '../auth/auth-context'
@@ -31,11 +32,11 @@ export function useCatalogRead<T>(path: Path | null, revision: number, decode: (
 
 export function catalogMessage(error: unknown, write = false) {
   const status = error instanceof ApiError ? error.status : 0
-  if (status === 400) return 'Check the field values and filters. The server rejected this request.'
-  if (status === 403) return 'Your current permissions do not allow this action.'
-  if (status === 401) return 'Your session could not authorize this request.'
-  if (status === 404) return 'The requested record is unavailable.'
-  if (status === 409) return 'The record may have changed, or a duplicate or dependency blocked the request. Review the current record before retrying.'
-  if (status === 422) return 'A catalog rule rejected the request. Check the selected records, hierarchy or lifecycle status.'
-  return write ? 'The result could not be confirmed. Reload the record before attempting another write.' : 'Catalog data could not be loaded.'
+  if (status === 400) return t("Check the field values and filters. The server rejected this request.")
+  if (status === 403) return t("Your current permissions do not allow this action.")
+  if (status === 401) return t("Your session could not authorize this request.")
+  if (status === 404) return t("The requested record is unavailable.")
+  if (status === 409) return t("The record may have changed, or a duplicate or dependency blocked the request. Review the current record before retrying.")
+  if (status === 422) return t("A catalog rule rejected the request. Check the selected records, hierarchy or lifecycle status.")
+  return write ? t("The result could not be confirmed. Reload the record before attempting another write.") : t("Catalog data could not be loaded.")
 }

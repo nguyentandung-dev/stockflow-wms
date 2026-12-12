@@ -1,3 +1,4 @@
+import { t } from '../../shared/i18n/locale'
 import { LosslessNumber } from 'lossless-json'
 import { int64 } from '../../shared/api/numbers'
 import type { Path } from '../catalog/contracts'
@@ -9,16 +10,16 @@ export function decodeFacts(value: unknown, financial: boolean): Fact {
   if (value instanceof LosslessNumber) return value.value
   if (value === null || typeof value === 'string' || typeof value === 'boolean') return value
   if (Array.isArray(value)) return value.map(item => decodeFacts(item,financial))
-  if (!value || typeof value !== 'object') throw new TypeError('Invalid document response')
+  if (!value || typeof value !== 'object') throw new TypeError(t("Invalid document response"))
   return Object.fromEntries(Object.entries(value).filter(([key]) => financial || !protectedFields.has(key))
     .map(([key,item]) => [key,decodeFacts(item,financial)]))
 }
 export function facts(value: Fact | undefined): Facts {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new TypeError('Invalid document')
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new TypeError(t("Invalid document"))
   return value
 }
 export function rows(value: Fact | undefined): Facts[] {
-  if (!Array.isArray(value)) throw new TypeError('Invalid document lines')
+  if (!Array.isArray(value)) throw new TypeError(t("Invalid document lines"))
   return value.map(facts)
 }
 export function text(value: Fact | undefined) {
@@ -44,7 +45,7 @@ export function lineInputs(kind:Kind,line:Facts,original?:Facts) {
    const value=text(line[key])
    if(key==='batchId'){output[key]=value?int64(value):null;continue}
    if(kind!=='goods-receipts'&&original&&value===text(original[key]))continue
-   output[key]=key.endsWith('Id')?int64(value):new LosslessNumber(value)
+   output[key]=key.endsWith("Id")?int64(value):new LosslessNumber(value)
  }
  if(line.unitPrice && (!original||line.unitPrice!==original.unitPrice))output.unitPrice=new LosslessNumber(text(line.unitPrice))
  return output
