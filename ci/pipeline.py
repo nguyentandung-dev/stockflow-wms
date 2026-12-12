@@ -104,7 +104,18 @@ def frontend(installed=False):
     measurements={}
     for name,args in steps:
         if installed and name=='install':continue
-        _,measurements[name]=run(args,ROOT/'frontend',stage='frontend_'+name.replace('-','_'))
+        if name=='browser-install':
+            try:(OUT/'playwright-summary-reported.json').unlink(missing_ok=True)
+            except OSError:pass
+        try:
+            _,measurements[name]=run(args,ROOT/'frontend',stage='frontend_'+name.replace('-','_'))
+        except StageFailure:
+            if name in ('browser-install','browser'):
+                try:
+                    subprocess.run([node,'scripts/ci-sanitized-reporter.cjs',name.replace('-','_')],
+                                   cwd=ROOT/'frontend',capture_output=True,timeout=10)
+                except (OSError,subprocess.TimeoutExpired):pass
+            raise
     write('frontend.json',{'stages':measurements,'browser':'Chromium; session/workspace/posting recovery fixtures; no production TLS bypass'})
 
 
