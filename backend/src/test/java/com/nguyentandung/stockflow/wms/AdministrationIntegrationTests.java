@@ -127,6 +127,39 @@ class AdministrationIntegrationTests {
     }
 
     @Test
+    void passwordResetIsTargetOnlyAndRejectedResetPreservesSessions() throws Exception {
+        var target = fixture("password-target", role("VIEWER"));
+        var unrelated = fixture("password-unrelated", role("VIEWER"));
+        var first = login(target, PASSWORD);
+        var second = login(target, PASSWORD);
+        var other = login(unrelated, PASSWORD);
+        String unchangedRoles = jdbc.queryForObject("select user_id::text||':'||role_id::text from user_roles where user_id=?",
+                String.class, target.id());
+        long version = jdbc.queryForObject("select security_version from users where id=?", Long.class, target.id());
+        send(post(USERS + "/{id}/reset-password", target.id()), token,
+                Map.of("newPassword", "é".repeat(37))).andExpect(status().isBadRequest());
+        for (var session : List.of(first, second, other)) {
+            send(get(AUTH + "/me"), session.path("accessToken").asText(), null).andExpect(status().isOk());
+        }
+        assertThat(jdbc.queryForObject("select security_version from users where id=?", Long.class, target.id()))
+                .isEqualTo(version);
+        send(post(USERS + "/{id}/reset-password", target.id()), token,
+                Map.of("newPassword", "é".repeat(36))).andExpect(status().isOk());
+        assertRevoked(first);
+        assertRevoked(second);
+        send(get(AUTH + "/me"), token, null).andExpect(status().isOk());
+        send(get(AUTH + "/me"), other.path("accessToken").asText(), null).andExpect(status().isOk());
+        send(post(AUTH + "/refresh"), null, Map.of("refreshToken", other.path("refreshToken").asText()))
+                .andExpect(status().isOk());
+        send(post(AUTH + "/login"), null, Map.of("username", target.username(), "password", PASSWORD))
+                .andExpect(status().isUnauthorized());
+        login(target, "é".repeat(36));
+        assertThat(jdbc.queryForObject("select user_id::text||':'||role_id::text from user_roles where user_id=?",
+                String.class, target.id())).isEqualTo(unchangedRoles);
+        assertThat(jdbc.queryForObject("select status from users where id=?", String.class, target.id())).isEqualTo("ACTIVE");
+    }
+
+    @Test
     void unlockClearsTemporaryLockAndCounters() throws Exception {
         var account = fixture("locked", role("VIEWER"));
         jdbc.update("update users set locked_until=now()+interval '1 hour',failed_login_attempts=5 where id=?", account.id());

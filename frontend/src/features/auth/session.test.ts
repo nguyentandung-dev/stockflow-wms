@@ -39,6 +39,7 @@ function fixture() {
   const transport = vi.fn<typeof fetch>(async (input, init) => {
     const path = String(input).split('/').at(-1)
     if (path === 'csrf') return envelope({ csrfToken: 'a'.repeat(43) })
+    if (path === 'change-password' && JSON.parse(String(init?.body)).currentPassword === 'wrong-current') return envelope(null, 401)
     if (path === 'logout' || path === 'logout-all' || path === 'change-password') {
       cookie = false
       return envelope(null)
@@ -69,6 +70,26 @@ function fixture() {
 }
 
 describe('session transport', () => {
+  it('keeps tabs signed in after rejected password change and ends them only after success', async () => {
+    const f = fixture()
+    const first = f.tab()
+    await first.login('operator', 'valid-password')
+    const second = f.tab()
+    second.start()
+    await vi.waitFor(() => expect(second.getSnapshot().status).toBe('authenticated'))
+    const before = f.marker()
+    await expect(first.changePassword('wrong-current', 'synthetic-new-password')).rejects.toMatchObject({ status: 401 })
+    expect(f.marker()).toBe(before)
+    expect(first.getSnapshot().status).toBe('authenticated')
+    expect(second.getSnapshot().status).toBe('authenticated')
+    await first.changePassword('valid-password', 'synthetic-new-password')
+    expect(first.getSnapshot().status).toBe('signed-out')
+    await vi.waitFor(() => expect(second.getSnapshot().status).toBe('expired'))
+    const fresh = f.tab()
+    fresh.start()
+    await vi.waitFor(() => expect(fresh.getSnapshot().status).toBe('signed-out'))
+    expect(f.transport.mock.calls.filter(([path]) => String(path).endsWith('/change-password'))).toHaveLength(2)
+  })
   it('handles failed login and anonymous restoration, then restores a signed-in session', async () => {
     const f = fixture()
     const tab = f.tab()

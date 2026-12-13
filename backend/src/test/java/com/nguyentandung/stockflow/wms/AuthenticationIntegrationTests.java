@@ -128,14 +128,32 @@ class AuthenticationIntegrationTests {
         var browser = mvc.perform(browserLogin(csrf, PASSWORD)).andExpect(status().isOk()).andReturn().getResponse();
         var bearer = access(json.readTree(browser.getContentAsString()).path("data"));
         var legacy = login();
+        long version = jdbc.queryForObject("select security_version from users where id=?", Long.class, userId);
+        for (var rejected : java.util.List.of(
+                Map.of("currentPassword", "wrong-current-fixture", "newPassword", NEW_PASSWORD),
+                Map.of("currentPassword", PASSWORD, "newPassword", "é".repeat(37)))) {
+            mvc.perform(browserPost("/change-password", csrf).cookie(cookie(browser.getHeader(HttpHeaders.SET_COOKIE)))
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + bearer)
+                    .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(rejected)))
+                    .andExpect(status().is(rejected.get("currentPassword").equals(PASSWORD) ? 400 : 401));
+            me(bearer).andExpect(status().isOk());
+            me(access(legacy)).andExpect(status().isOk());
+            assertThat(jdbc.queryForObject("select security_version from users where id=?", Long.class, userId))
+                    .isEqualTo(version);
+            assertThat(jdbc.queryForObject("select count(*) from refresh_tokens where user_id=? and revoked_at is not null",
+                    Integer.class, userId)).isZero();
+        }
         mvc.perform(browserPost("/change-password", csrf).cookie(cookie(browser.getHeader(HttpHeaders.SET_COOKIE)))
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + bearer)
                 .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(
-                        Map.of("currentPassword", PASSWORD, "newPassword", NEW_PASSWORD))))
+                        Map.of("currentPassword", PASSWORD, "newPassword", "é".repeat(36)))))
                 .andExpect(status().isOk());
         me(bearer).andExpect(status().isUnauthorized());
         me(access(legacy)).andExpect(status().isUnauthorized());
-        loginWith(username, NEW_PASSWORD).andExpect(status().isOk());
+        mvc.perform(browserPost("/refresh", csrf).cookie(cookie(browser.getHeader(HttpHeaders.SET_COOKIE))))
+                .andExpect(status().isUnauthorized());
+        loginWith(username, PASSWORD).andExpect(status().isUnauthorized());
+        loginWith(username, "é".repeat(36)).andExpect(status().isOk());
     }
 
     private Cookie browserCsrf() throws Exception {

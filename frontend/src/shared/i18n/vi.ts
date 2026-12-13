@@ -1,5 +1,16 @@
 // English source messages are stable catalog keys; interpolation never uses HTML.
 export const vi: Readonly<Record<string, string>> = {
+  "Show {0}": "Hiện {0}",
+  "Hide {0}": "Ẩn {0}",
+  "Use at least 12 characters and at most 72 UTF-8 bytes. Accented characters and emoji can use several bytes. Passwords are not shortened or trimmed.": "Dùng ít nhất 12 ký tự và tối đa 72 byte UTF-8. Ký tự có dấu và biểu tượng cảm xúc có thể chiếm nhiều byte. Mật khẩu không bị cắt ngắn hoặc xóa khoảng trắng.",
+  "Enter your current password to change it. Success signs you out on every device, including this one. Sign in again with the new password. A rejected change keeps your sessions active.": "Nhập mật khẩu hiện tại để đổi mật khẩu. Khi thành công, bạn sẽ đăng xuất trên mọi thiết bị, kể cả thiết bị này. Hãy đăng nhập lại bằng mật khẩu mới. Yêu cầu bị từ chối không kết thúc các phiên của bạn.",
+  "Password changed. Sign in again on every device.": "Đã đổi mật khẩu. Hãy đăng nhập lại trên mọi thiết bị.",
+  "New passwords must match.": "Hai mật khẩu mới phải trùng khớp.",
+  "Review the exact account before confirming. A rejected reset does not end sessions or change access.": "Kiểm tra đúng tài khoản trước khi xác nhận. Yêu cầu đặt lại bị từ chối không kết thúc phiên hoặc thay đổi quyền truy cập.",
+  "Reset the password for {0} (account {1})? All sessions for this account will end. They must sign in again. Your administrator session and other accounts are unaffected.": "Đặt lại mật khẩu cho {0} (tài khoản {1})? Mọi phiên của tài khoản này sẽ kết thúc. Người dùng phải đăng nhập lại. Phiên quản trị viên của bạn và các tài khoản khác không bị ảnh hưởng.",
+  "I confirm resetting the password for {0} (account {1}).": "Tôi xác nhận đặt lại mật khẩu cho {0} (tài khoản {1}).",
+  "Confirm password reset": "Xác nhận đặt lại mật khẩu",
+  "Password reset for {0} (account {1}). All of their sessions ended; they must sign in again. Your session remains active.": "Đã đặt lại mật khẩu cho {0} (tài khoản {1}). Mọi phiên của họ đã kết thúc; họ phải đăng nhập lại. Phiên của bạn vẫn hoạt động.",
   " Replace every assigned role with the selected set. Effective authority is recomputed by the backend; last-administrator and delegation rules apply.": " Thay toàn bộ vai trò được gán bằng tập đã chọn. Máy chủ tính lại quyền hiệu lực; áp dụng quy tắc quản trị viên cuối cùng và ủy quyền.",
   " Stocktaking evidence may require reload or recount.": " Bằng chứng kiểm kê có thể cần tải lại hoặc kiểm đếm lại.",
   " chart; scroll horizontally for labels": " biểu đồ; cuộn ngang để xem nhãn",

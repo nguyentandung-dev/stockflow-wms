@@ -1,5 +1,6 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { MemoryRouter } from 'react-router'
 import { afterEach, expect, it, vi } from 'vitest'
 import { SignIn } from './AuthScreens'
 import { setLocale, translate } from '../../shared/i18n/locale'
@@ -20,7 +21,7 @@ it('renders every unauthenticated session state in both languages without changi
     setLocale(language)
     for (const [status, text] of Object.entries(states)) {
       auth.status = status
-      const html = renderToStaticMarkup(createElement(SignIn))
+      const html = renderToStaticMarkup(createElement(MemoryRouter, { initialEntries: ['/login'] }, createElement(SignIn)))
       expect(html).toContain(translate(text, language))
       if (status === 'unsupported') expect(html).toContain('disabled=""')
       if (status !== 'checking') expect(html).toMatch(/autocomplete="current-password"/i)
