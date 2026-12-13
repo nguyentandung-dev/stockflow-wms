@@ -43,12 +43,14 @@ test('login language switch retains input, is keyboard accessible and defaults s
 
 test('every existing module and account screen smoke in EN/VI at desktop and narrow widths', async ({ page }) => {
   test.setTimeout(180000)
+  let accountLanguage = 'en'
   const permissions = [...new Set([...modules.map(module => module.permission), 'INVENTORY_COST_READ', 'PERMISSION_READ', 'PRODUCT_READ', 'CATEGORY_READ', 'UNIT_READ', 'BATCH_READ', 'SUPPLIER_READ', 'CUSTOMER_READ'])]
   const user = { id: 1, username: 'Password', roles: ['ADMIN'], permissions, warehouseScope: { globalAccess: true, warehouseIds: [11] } }
   await page.route('**/api/v1/**', async route => {
     const path = new URL(route.request().url()).pathname
     let data: unknown = { content: [], totalElements: 0 }
-    if (path.endsWith('/csrf')) data = { csrfToken: 'a'.repeat(43) }
+    if (path.endsWith('/me/profile')) data = { version: 0, overrides: { displayName: null, language: accountLanguage, timeZone: null }, effective: { displayName: user.username, language: accountLanguage, timeZone: 'Asia/Ho_Chi_Minh' } }
+    else if (path.endsWith('/csrf')) data = { csrfToken: 'a'.repeat(43) }
     else if (path.endsWith('/refresh')) data = { user, accessToken: 'synthetic-i18n-token', tokenType: 'Bearer', accessTokenExpiresAt: new Date(Date.now() + 600000).toISOString() }
     else if (path.endsWith('/me')) data = user
     else if (path.endsWith('/dashboard')) data = { generatedAt: '2026-12-13T00:00:00.123456Z', inventory: { stockedSkus: 2, activeWarehouses: 1, availableSkus: 2, zeroAvailableSkus: 0 } }
@@ -61,6 +63,7 @@ test('every existing module and account screen smoke in EN/VI at desktop and nar
   })
   await page.goto('/workspace')
   for (const locale of ['en', 'vi'] as const) {
+    accountLanguage = locale
     await page.locator('.language-select select').selectOption(locale)
     for (const width of [1280, 320]) {
       await page.setViewportSize({ width, height: 850 })

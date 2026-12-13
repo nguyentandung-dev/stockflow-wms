@@ -40,7 +40,9 @@ class StockDocumentRequestConfiguration implements WebMvcConfigurer {
                         .build();
                 for (var type : List.of(StocktakingModels.Create.class, StocktakingModels.Extend.class,
                         StocktakingModels.Open.class, StocktakingModels.Observe.class,
-                        StocktakingModels.Reason.class, StocktakingModels.Correction.class)) {
+                        StocktakingModels.Reason.class, StocktakingModels.Correction.class,
+                        com.nguyentandung.stockflow.wms.auth.application.ProfileModels.Update.class,
+                        com.nguyentandung.stockflow.wms.auth.application.ProfileModels.Reset.class)) {
                     json.registerMappersForType(type, mappers ->
                             json.getSupportedMediaTypes().forEach(media -> mappers.put(media, countRequests)));
                 }

@@ -11,6 +11,27 @@ function initialLocale(): Locale {
   try { return readLocale(localStorage.getItem(storageKey)) } catch { return 'en' }
 }
 let locale: Locale = initialLocale()
+let accountActive = false
+let displayTimeZone: 'Asia/Ho_Chi_Minh' | 'UTC' = 'Asia/Ho_Chi_Minh'
+export const browserLocale = initialLocale
+export const getDisplayTimeZone = () => displayTimeZone
+export function useDisplayTimeZone() {
+  return useSyncExternalStore(callback => { listeners.add(callback); return () => { listeners.delete(callback) } }, getDisplayTimeZone, () => 'Asia/Ho_Chi_Minh' as const)
+}
+export function applyAccountPreferences(language: Locale | null, zone: 'Asia/Ho_Chi_Minh' | 'UTC' | null) {
+  accountActive = true
+  displayTimeZone = zone ?? 'Asia/Ho_Chi_Minh'
+  setLocale(language ?? browserLocale())
+}
+export function clearAccountPreferences() {
+  accountActive = false
+  displayTimeZone = 'Asia/Ho_Chi_Minh'
+  publishLocale(browserLocale())
+}
+export function resetBrowserLocale() {
+  try { localStorage.removeItem(storageKey) } catch { /* Optional browser preference. */ }
+  if (!accountActive) publishLocale('en')
+}
 export const getLocale = () => locale
 export function useLocale() {
   return useSyncExternalStore(callback => { listeners.add(callback); return () => { listeners.delete(callback) } }, getLocale, () => 'en' as Locale)
@@ -23,9 +44,14 @@ export function translate(message: string, language: Locale, values: Record<stri
 }
 export function t(message: string, values?: Record<string, unknown>): string { return translate(message, locale, values) }
 export function setLocale(value: Locale) {
+  publishLocale(value)
+  if (!accountActive) {
+    try { localStorage.setItem(storageKey, locale) } catch { /* Language still works without storage. */ }
+  }
+}
+function publishLocale(value: Locale) {
   locale = readLocale(value)
   if (typeof document !== 'undefined') document.documentElement.lang = locale
-  try { localStorage.setItem(storageKey, locale) } catch { /* Language still works without storage. */ }
   listeners.forEach(listener => listener())
 }
 if (typeof document !== 'undefined') document.documentElement.lang = locale

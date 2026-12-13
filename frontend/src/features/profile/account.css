@@ -1,0 +1,48 @@
+/* Account route only; shared workspace navigation and other screens stay unchanged. */
+.account-page { width:100%; max-width:900px; margin-inline:auto; min-width:0; }
+.account-page h2 { margin:0 0 8px; font-size:1.125rem; line-height:1.35; }
+.account-page .account-intro { color:var(--steel); margin-bottom:var(--space-6); }
+.account-cards { display:grid; gap:var(--space-4); }
+.account-page .surface { padding:var(--space-6); margin:0; }
+.account-description { color:var(--steel); margin-bottom:var(--space-4); }
+.account-page .account-effective { display:flex; flex-wrap:wrap; gap:12px 24px; margin:0 0 20px; padding:12px 16px; border:1px solid var(--concrete); border-radius:var(--radius); background:var(--warehouse-gray); }
+.account-effective > div { min-width:0; max-width:100%; }
+.account-page :is(.account-effective,.account-identity) dt { color:var(--steel); font-size:var(--text-label); font-weight:500; margin-bottom:4px; }
+.account-page :is(.account-effective,.account-identity) dd { margin:0; overflow-wrap:anywhere; }
+.account-effective dd { font-weight:600; }
+.account-page .account-fields { display:grid; gap:16px; border:0; padding:0; margin:0; min-width:0; }
+.account-field-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
+.account-field-wide { grid-column:1/-1; }
+.account-page label small,.account-reset-actions small { color:var(--steel); font-size:var(--text-small); font-weight:400; line-height:1.5; }
+.account-page .account-field-grid select { width:100%; }
+.account-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.account-reset-actions { display:flex; flex-wrap:wrap; gap:16px 24px; border-top:1px solid var(--concrete); padding-top:16px; }
+.account-reset-actions > div { display:grid; justify-items:start; align-content:start; gap:6px; flex:1 1 260px; min-width:0; }
+.account-page .account-reset-actions button { font-size:var(--text-label); padding:6px 10px; }
+.account-page .account-feedback { margin:0; padding:10px 12px; border-left:3px solid var(--cardboard); background:var(--warehouse-gray); }
+.account-page .account-fields .notice { margin:0; }
+.account-page .account-confirm { margin:16px 0 0; background:var(--warehouse-gray); }
+.account-page .account-confirm p { margin-bottom:8px; }
+.account-page .account-confirm button { margin-top:0; }
+.account-identity { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px 20px; margin:0 0 20px; }
+.account-identity dt { grid-row:1; }
+.account-identity dd { grid-row:2; }
+.account-security-actions { padding-top:16px; border-top:1px solid var(--concrete); gap:12px; }
+.account-security-actions > a { margin-right:auto; padding-block:8px; }
+.account-page button.secondary.account-session-danger { color:var(--error); border-color:var(--error); background:var(--paper); }
+.account-page button.secondary.account-session-danger:not(:disabled):hover { color:var(--paper); background:var(--error); }
+@media(max-width:600px) {
+  .account-page .surface { padding:16px; }
+  .account-field-grid { grid-template-columns:minmax(0,1fr); }
+  .account-actions { flex-direction:column; align-items:stretch; }
+  .account-actions :is(button,a) { width:100%; text-align:center; }
+  .account-security-actions > a { margin:0; }
+  .account-reset-actions { display:grid; grid-template-columns:minmax(0,1fr); gap:16px; }
+  .account-reset-actions > div { justify-items:stretch; }
+  .account-page .account-reset-actions button { min-height:44px; }
+  .account-identity { grid-template-columns:minmax(0,1fr); gap:0; }
+  .account-identity dt,.account-identity dd { grid-row:auto; }
+  .account-identity dd { margin-bottom:12px; }
+  .account-identity dd:last-child { margin-bottom:0; }
+  .account-effective { gap:12px 16px; }
+}

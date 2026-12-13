@@ -25,6 +25,7 @@ class TestcontainersConfiguration {
 		return new PostgreSQLContainer(DockerImageName.parse(System.getProperty("stockflow.test.postgres-image",
                 "postgres:16-alpine@sha256:a0aa83bb6b608d6d3471e79745b6be0fd25f09d1ae6a2ad87bb4b0074816ffbf"))
                 .asCompatibleSubstituteFor("postgres"))
+                .withPassword(java.util.UUID.randomUUID().toString())
                 .withEnv("POSTGRES_INITDB_ARGS", "--encoding=UTF8 --locale-provider=icu --icu-locale=und")
                 .withCreateContainerCmdModifier(cmd -> cmd.getHostConfig().withPortBindings(
                         new PortBinding(Ports.Binding.bindIp("127.0.0.1"),new ExposedPort(5432))));
