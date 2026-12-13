@@ -80,7 +80,7 @@ dialog .pagination:last-child { position:sticky; bottom:-16px; background:var(--
   .nav-open .nav-backdrop { display:block; position:fixed; inset:0; z-index:10; border:0; border-radius:0; background:#25282baa; }
   .workspace:has(.nav-open),body:has(.nav-open) { overflow:hidden; }
   .workspace-top { flex-wrap:wrap; padding:8px 12px; }
-  .scope-field { flex:1; }
+  .scope-field { flex:1 1 12rem; }
   .scope-field label { width:100%; }
   .scope-field select { width:100%; }
   .workspace-top > .disclosure { max-width:100%; }
