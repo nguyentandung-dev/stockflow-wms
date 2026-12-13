@@ -58,7 +58,8 @@ class JobTests(unittest.TestCase):
         sealed.write_text(json.dumps(value))
         return sealed, value
 
-    def unseal(self, manifest, target, *args):
+    def unseal(self, manifest, target, *args, **kwargs):
+        self.assertIs(kwargs.get('authentication_only'), True)
         target.mkdir()
         (target/'20261212T030000Z-000000000001.dump').write_bytes(b'authenticated fixture')
         (target/'20261212T030000Z-000000000001.json').write_text('{}')

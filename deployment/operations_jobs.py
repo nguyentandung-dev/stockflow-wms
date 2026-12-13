@@ -153,7 +153,7 @@ def scratch(c):
 
 def authenticate(c, manifest):
     target = scratch(c)
-    cms.unseal(manifest, target / 'authenticated', c['key'], c['password_file'], c['certificate'])
+    cms.unseal(manifest, target / 'authenticated', c['key'], c['password_file'], c['certificate'], authentication_only=True)
     # unseal requires a NEW destination; clean only the exact output we requested.
     authenticated = target / 'authenticated'
     for p in authenticated.iterdir():

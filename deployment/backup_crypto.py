@@ -11,7 +11,7 @@ import subprocess
 import secrets
 import tarfile
 import shutil
-from backup import protected,verify,migration_hash
+from backup import protected,verify,verify_integrity,validate_manifest_metadata,migration_hash
 from image_policy import locked
 from secret_policy import password_policy
 
@@ -46,7 +46,7 @@ def keygen(directory,password_file):
 
 
 def seal(manifest,certificate,key,password_file):
-    archive,original=verify(manifest);certificate=Path(certificate).absolute();protected(certificate.parent)
+    archive,original=verify_integrity(manifest);certificate=Path(certificate).absolute();protected(certificate.parent)
     if certificate.is_symlink() or not certificate.is_file():raise ValueError('Missing recipient certificate')
     name=archive.name+'.cms';destination=archive.with_name(name);part=archive.with_name(name+'.partial');metadata=archive.with_name(archive.stem+'.sealed.json')
     if any(p.exists() for p in (destination,part,metadata)):raise ValueError('Existing envelope generation refused')
@@ -71,11 +71,13 @@ def seal(manifest,certificate,key,password_file):
         raise
 
 
-def unseal(sealed_manifest,destination,key,password_file,certificate):
+def unseal(sealed_manifest,destination,key,password_file,certificate,*,authentication_only=False):
     sealed_manifest=Path(sealed_manifest).absolute();protected(sealed_manifest.parent)
     if sealed_manifest.is_symlink():raise ValueError('Symlink envelope refused')
     value=json.loads(sealed_manifest.read_text())
-    if value.get('format')!=1 or value.get('algorithm')!='CMS-SignedData-AuthEnvelopedData-AES-256-GCM-RSA3072':raise ValueError('Unsupported encrypted format')
+    if not isinstance(value,dict) or set(value)!={'format','algorithm','ciphertext','bytes','sha256','recipient_certificate_sha256','backup_manifest'}:raise ValueError('Unknown envelope metadata')
+    if type(value['format']) is not int or value['format']!=1 or value['algorithm']!='CMS-SignedData-AuthEnvelopedData-AES-256-GCM-RSA3072':raise ValueError('Unsupported encrypted format')
+    if type(value['bytes']) is not int or value['bytes']<=0:raise ValueError('Invalid ciphertext size')
     name=value.get('ciphertext','')
     if not re.fullmatch(r'[0-9]{8}T[0-9]{6}Z-[a-f0-9]{12}\.dump\.cms',name):raise ValueError('Unsafe ciphertext path')
     ciphertext=sealed_manifest.parent/name
@@ -85,7 +87,8 @@ def unseal(sealed_manifest,destination,key,password_file,certificate):
     certificate=Path(certificate).absolute();protected(certificate.parent)
     if certificate.is_symlink() or not certificate.is_file() or sha(certificate)!=value['recipient_certificate_sha256']:raise ValueError('Untrusted recovery certificate')
     if key.parent==ciphertext.parent or password_file.parent==ciphertext.parent:raise ValueError('Separate ciphertext/key/passphrase custody required')
-    backup=value['backup_manifest'];archive_name=backup.get('archive','')
+    backup=value['backup_manifest'];validate_manifest_metadata(backup);archive_name=backup['archive']
+    if not authentication_only and backup['migration_sha256']!=migration_hash():raise ValueError('Incompatible archive or application migration inventory')
     if not re.fullmatch(r'[0-9]{8}T[0-9]{6}Z-[a-f0-9]{12}\.dump',archive_name) or name!=archive_name+'.cms':raise ValueError('Envelope/manifest mismatch')
     destination=protected(destination,create=True);partial=destination/(archive_name+'.partial')
     signed=destination/'signed.partial';payload=destination/'payload.partial'
@@ -99,13 +102,15 @@ def unseal(sealed_manifest,destination,key,password_file,certificate):
             if len(members)!=2 or {m.name for m in members}!={archive_name,manifest_name} or any(not m.isfile() for m in members):raise ValueError('Unsafe signed payload')
             if package.getmember(manifest_name).size>65536:raise ValueError('Invalid signed manifest size')
             authenticated=json.load(package.extractfile(manifest_name))
-            if authenticated!=backup or backup.get('format')!=1 or backup.get('postgres_major')!=16 or backup.get('migration_sha256')!=migration_hash():raise ValueError('Incompatible or unauthenticated manifest metadata')
+            if authenticated!=backup:raise ValueError('Unauthenticated manifest metadata')
             with package.extractfile(archive_name) as source,partial.open('xb') as output:shutil.copyfileobj(source,output)
         if partial.stat().st_size!=backup['bytes'] or sha(partial)!=backup['sha256']:raise ValueError('Decrypted archive integrity mismatch')
         partial.rename(destination/archive_name)
         manifest=destination/(Path(archive_name).stem+'.json')
         with manifest.open('x') as stream:json.dump(backup,stream,indent=2)
-        verify(manifest)
+        # Authentication proves a known historical artifact's integrity. It is
+        # not permission to restore: CLI unseal and database.restore stay strict.
+        (verify_integrity if authentication_only else verify)(manifest)
         signed.unlink();payload.unlink()
         return manifest
     except Exception:
