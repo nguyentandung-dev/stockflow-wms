@@ -1,12 +1,13 @@
 import { t, useLocale } from '../../shared/i18n/locale'
 import { useState, useId, useRef, useEffect, type FormEvent } from 'react'
-import { Link, Navigate } from 'react-router'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router'
 import { ApiError } from '../../shared/api/client'
 import { useAuth } from './auth-context'
 import { ModuleIcon } from '../../shared/ui/ModuleIcon'
 import { ProfileForm } from '../profile/ProfileForm'
 import { Button, Card } from '../../shared/ui/controls'
 import '../profile/account.css'
+import { PasswordField, passwordGuidance } from '../../shared/ui/PasswordField'
 
 function message(error: unknown, action: 'login' | 'password' | 'logout') {
   if (error instanceof ApiError) {
@@ -20,6 +21,7 @@ function message(error: unknown, action: 'login' | 'password' | 'logout') {
 
 export function SignIn() {
   const locale = useLocale()
+  const location = useLocation()
 
   useEffect(()=>{document.title=t("Sign in | StockFlow WMS")},[locale])
   const { session, state } = useAuth()
@@ -62,6 +64,7 @@ export function SignIn() {
 
   return <>
     <h1>{t("Sign in to StockFlow")}</h1>
+    {location.state?.passwordChanged === true && <p role="status">{t('Password changed. Sign in again on every device.')}</p>}
     {state.status === 'expired' && <p role="status">{t("Your session ended. Sign in to continue.")}</p>}
     {state.status === 'unsupported' && <p role="alert">
       {t(" Sign-in requires HTTPS, Web Locks and access to this site’s local storage. ")}</p>}
@@ -128,43 +131,55 @@ export function Account() {
 
 export function ChangePassword() {
   const locale = useLocale()
+  const navigate = useNavigate()
 
   useEffect(()=>{document.title=t("Change password | StockFlow WMS")},[locale])
   const { session } = useAuth()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const pending = useRef(false)
   const errorId=useId();const errorRef=useRef<HTMLParagraphElement>(null)
   function showError(value:string){setError(value);requestAnimationFrame(()=>errorRef.current?.focus())}
   async function change(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (pending.current) return
     const form = event.currentTarget
     const data = new FormData(form)
     const next = String(data.get('newPassword'))
-    if (!next.trim() || new TextEncoder().encode(next).length > 72 || next !== data.get('confirmPassword')) {
-      showError(t("Enter matching new passwords no longer than 72 UTF-8 bytes."))
+    if (next.length < 12 || !next.trim() || new TextEncoder().encode(next).length > 72) {
+      showError(t("Use at least 12 characters and at most 72 UTF-8 bytes."))
       return
     }
+    if (next !== data.get('confirmPassword')) {
+      showError(t('New passwords must match.'))
+      return
+    }
+    pending.current = true
     setBusy(true)
     setError('')
     try {
       await session.changePassword(String(data.get('currentPassword')), next)
+      navigate('/login', { replace: true, state: { passwordChanged: true } })
     } catch (failure) {
       showError(message(failure, 'password'))
     } finally {
       form.reset()
+      pending.current = false
       setBusy(false)
     }
   }
 
   return <>
     <h1>{t("Change password")}</h1>
-    <p>{t("A password change signs you out on all devices.")}</p>
+    <p>{t('Enter your current password to change it. Success signs you out on every device, including this one. Sign in again with the new password. A rejected change keeps your sessions active.')}</p>
     <form onSubmit={change} aria-busy={busy}>
-      <label>{t("Current password")}<input name="currentPassword" type="password" aria-describedby={error?errorId:undefined} autoComplete="current-password" maxLength={256} required /></label>
-      <label>{t("New password")}<input name="newPassword" type="password" aria-describedby={error?errorId:undefined} autoComplete="new-password" minLength={12} maxLength={72} required /></label>
-      <label>{t("Confirm new password")}<input name="confirmPassword" type="password" aria-describedby={error?errorId:undefined} autoComplete="new-password" required /></label>
+      <fieldset disabled={busy}>
+      <PasswordField label={t('Current password')} name="currentPassword" aria-describedby={error?errorId:undefined} autoComplete="current-password" required />
+      <PasswordField label={t('New password')} name="newPassword" aria-describedby={error?errorId:undefined} autoComplete="new-password" minLength={12} guidance={passwordGuidance} required />
+      <PasswordField label={t('Confirm new password')} name="confirmPassword" aria-describedby={error?errorId:undefined} autoComplete="new-password" required />
       {error && <p ref={errorRef} id={errorId} tabIndex={-1} className="notice" role="alert">{t(error)}</p>}
       <button disabled={busy}>{busy ? t("Changing password…") : t("Change password")}</button>
+      </fieldset>
       <Link to="/account">{t("Back to account")}</Link>
     </form>
   </>
