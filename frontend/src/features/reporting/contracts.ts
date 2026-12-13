@@ -1,15 +1,16 @@
-﻿import {ApiError} from '../../shared/api/client'
+import { t } from '../../shared/i18n/locale'
+import {ApiError} from '../../shared/api/client'
 import {int64} from '../../shared/api/numbers'
 import {decodeFacts,facts,type Fact,type Facts} from '../purchasing/contracts'
 export const reports={
- 'inventory-quantities':{label:'Inventory quantity',path:'inventory/quantities',grants:['INVENTORY_READ'],groups:['PRODUCT','WAREHOUSE'],fields:['productId','sku','categoryId','locationId','batchId','availabilityStatus']},
- 'inventory-valuations':{label:'Inventory valuation',path:'inventory/valuations',grants:['INVENTORY_READ','INVENTORY_COST_READ'],groups:['PRODUCT','WAREHOUSE'],fields:['productId','sku']},
- 'inventory-movements':{label:'Stock movements',path:'inventory/movements',grants:['INVENTORY_READ'],groups:['DETAIL','PRODUCT','WAREHOUSE'],fields:['productId','locationId','batchId','movementType','direction','postedFrom','postedBefore','includeFinancial']},
- purchasing:{label:'Purchasing',path:'purchasing',grants:['PURCHASE_ORDER_READ'],groups:['ORDER','LINE','WAREHOUSE','SUPPLIER'],fields:['supplierId','productId','status','dateBasis','from','to','includeFinancial']},
- sales:{label:'Sales',path:'sales',grants:['SALES_ORDER_READ'],groups:['ORDER','LINE','WAREHOUSE','CUSTOMER'],fields:['customerId','productId','status','dateBasis','from','to','includeFinancial']},
- warehouses:{label:'Warehouse distribution',path:'warehouses',grants:['WAREHOUSE_READ','INVENTORY_READ'],groups:['WAREHOUSE','PRODUCT'],fields:['productId']},
- batches:{label:'Batch expiry',path:'batches',grants:['BATCH_READ','INVENTORY_READ'],groups:[],fields:['productId','batchId','horizonDays','expiryStatus','includeZeroStock']},
- stocktaking:{label:'Stocktaking',path:'stocktaking',grants:['STOCKTAKING_READ'],groups:['SESSION','COORDINATE','WAREHOUSE'],fields:['sessionId','mode','status','includeVariance','includeCorrections']},
+ 'inventory-quantities':{label:"Inventory quantity",path:'inventory/quantities',grants:['INVENTORY_READ'],groups:['PRODUCT','WAREHOUSE'],fields:['productId','sku','categoryId','locationId','batchId','availabilityStatus']},
+ 'inventory-valuations':{label:"Inventory valuation",path:'inventory/valuations',grants:['INVENTORY_READ','INVENTORY_COST_READ'],groups:['PRODUCT','WAREHOUSE'],fields:['productId','sku']},
+ 'inventory-movements':{label:"Stock movements",path:'inventory/movements',grants:['INVENTORY_READ'],groups:['DETAIL','PRODUCT','WAREHOUSE'],fields:['productId','locationId','batchId','movementType','direction','postedFrom','postedBefore','includeFinancial']},
+ purchasing:{label:"Purchasing",path:'purchasing',grants:['PURCHASE_ORDER_READ'],groups:['ORDER','LINE','WAREHOUSE','SUPPLIER'],fields:['supplierId','productId','status','dateBasis','from',"to",'includeFinancial']},
+ sales:{label:"Sales",path:'sales',grants:['SALES_ORDER_READ'],groups:['ORDER','LINE','WAREHOUSE','CUSTOMER'],fields:['customerId','productId','status','dateBasis','from',"to",'includeFinancial']},
+ warehouses:{label:"Warehouse distribution",path:'warehouses',grants:['WAREHOUSE_READ','INVENTORY_READ'],groups:['WAREHOUSE','PRODUCT'],fields:['productId']},
+ batches:{label:"Batch expiry",path:'batches',grants:['BATCH_READ','INVENTORY_READ'],groups:[],fields:['productId','batchId','horizonDays','expiryStatus','includeZeroStock']},
+ stocktaking:{label:"Stocktaking",path:'stocktaking',grants:['STOCKTAKING_READ'],groups:['SESSION','COORDINATE','WAREHOUSE'],fields:['sessionId','mode','status','includeVariance','includeCorrections']},
 } as const
 export type ReportKind=keyof typeof reports
 export function allowed(kind:ReportKind,grants:readonly string[]){return ['REPORT_READ',...reports[kind].grants].every(p=>grants.includes(p))}
@@ -26,27 +27,27 @@ export function groupAllowed(kind:ReportKind,group:string,grants:readonly string
 export function correctionAllowed(grants:readonly string[]){return ['STOCKTAKING_READ','STOCKTAKING_REVIEW','STOCK_ADJUSTMENT_READ'].every(p=>grants.includes(p))}
 export function validateFilters(kind:ReportKind|'dashboard',values:Record<string,string>){
  const output=Object.fromEntries(Object.entries(values).filter(([,v])=>v!==''))
- for(const [key,value] of Object.entries(output))if(key.endsWith('Id')){int64(value);if(!/^[1-9][0-9]*$/.test(value))throw new Error('Enter canonical positive identifiers.')}
- if(output.sku&&output.productId)throw new Error('Choose a product ID or SKU, not both.')
- if(output.horizonDays&&(!/^(0|[1-9][0-9]{0,2})$/.test(output.horizonDays)||Number(output.horizonDays)>366))throw new Error('Expiry horizon must be 0 through 366 days.')
- if(kind==='batches'&&!output.horizonDays)throw new Error('Choose an explicit expiry horizon.')
+ for(const [key,value] of Object.entries(output))if(key.endsWith("Id")){int64(value);if(!/^[1-9][0-9]*$/.test(value))throw new Error(t("Enter canonical positive identifiers."))}
+ if(output.sku&&output.productId)throw new Error(t("Choose a product ID or SKU, not both."))
+ if(output.horizonDays&&(!/^(0|[1-9][0-9]{0,2})$/.test(output.horizonDays)||Number(output.horizonDays)>366))throw new Error(t("Expiry horizon must be 0 through 366 days."))
+ if(kind==='batches'&&!output.horizonDays)throw new Error(t("Choose an explicit expiry horizon."))
  if(kind==='inventory-movements'){
-  if(![output.postedFrom,output.postedBefore].every(v=>v&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/.test(v)))throw new Error('Movement timestamps require an explicit UTC offset, with at most six fractional digits.')
+  if(![output.postedFrom,output.postedBefore].every(v=>v&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/.test(v)))throw new Error(t("Movement timestamps require an explicit UTC offset, with at most six fractional digits."))
   const a=Date.parse(output.postedFrom??'');const b=Date.parse(output.postedBefore??'')
-  if(!Number.isFinite(a)||!Number.isFinite(b)||b<=a||b-a>90*86400000)throw new Error('Use offset timestamps and a positive movement window of at most 90 days.')
+  if(!Number.isFinite(a)||!Number.isFinite(b)||b<=a||b-a>90*86400000)throw new Error(t("Use offset timestamps and a positive movement window of at most 90 days."))
  }
- if(Boolean(output.from)!==Boolean(output.to))throw new Error('Provide both business-local dates.')
+ if(Boolean(output.from)!==Boolean(output.to))throw new Error(t("Provide both business-local dates."))
  if(output.from){
-  if(![output.from,output.to].every(v=>/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v))throw new Error('Enter valid business dates.')
+  if(![output.from,output.to].every(v=>/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v))throw new Error(t("Enter valid business dates."))
   const a=Date.parse(output.from);const b=Date.parse(output.to);const days=(b-a)/86400000
-  if(!Number.isFinite(days)||days<=0||days>366||kind==='dashboard'&&(output.bucket??'DAY')==='DAY'&&days>90)throw new Error('Use a valid bounded business-date range (dashboard daily: 90 days; otherwise: 366 days).')
+  if(!Number.isFinite(days)||days<=0||days>366||kind==='dashboard'&&(output.bucket??'DAY')==='DAY'&&days>90)throw new Error(t("Use a valid bounded business-date range (dashboard daily: 90 days; otherwise: 366 days)."))
   if(kind==='dashboard'&&output.bucket==='MONTH'){
    const first=new Date(output.from);const last=new Date(b-86400000)
-   if((last.getUTCFullYear()-first.getUTCFullYear())*12+last.getUTCMonth()-first.getUTCMonth()>=12)throw new Error('Monthly dashboard trends support at most 12 calendar buckets.')
+   if((last.getUTCFullYear()-first.getUTCFullYear())*12+last.getUTCMonth()-first.getUTCMonth()>=12)throw new Error(t("Monthly dashboard trends support at most 12 calendar buckets."))
   }
  }
  if(kind==='dashboard'&&!output.from)delete output.bucket
- if((kind==='purchasing'||kind==='sales')&&output.dateBasis==='POSTED_AT'&&!output.from)throw new Error('Posting-date selection requires both business dates.')
+ if((kind==='purchasing'||kind==='sales')&&output.dateBasis==='POSTED_AT'&&!output.from)throw new Error(t("Posting-date selection requires both business dates."))
  return output
 }
 export function exportFilters(filters:Record<string,string>){return Object.fromEntries(Object.entries(filters).filter(([key])=>!['limit','cursor'].includes(key)))}
@@ -70,13 +71,13 @@ export function reportFacts(value:unknown,kind:ReportKind|'dashboard',grants:rea
  return result
 }
 export function reportError(error:unknown){
- if(error instanceof ApiError){if(error.status===413)return 'Export exceeds 10,000 rows or 5 MiB. Narrow the filters; no partial file was downloaded.';if(error.status===503||error.code==='timeout')return 'The reporting query timed out. Narrow the warehouse or date range and retry.';if(error.status===403)return 'Current permissions or warehouse scope do not allow this projection.';if(error.status===400)return 'The filters or cursor are invalid. Restart at the first page or review the selected range.'}
- return 'The report could not be loaded. Review the filters and retry.'
+ if(error instanceof ApiError){if(error.status===413)return t("Export exceeds 10,000 rows or 5 MiB. Narrow the filters; no partial file was downloaded.");if(error.status===503||error.code==='timeout')return t("The reporting query timed out. Narrow the warehouse or date range and retry.");if(error.status===403)return t("Current permissions or warehouse scope do not allow this projection.");if(error.status===400)return t("The filters or cursor are invalid. Restart at the first page or review the selected range.")}
+ return t("The report could not be loaded. Review the filters and retry.")
 }
 export function metricText(value:Fact|undefined):string{
- if(value===undefined||value===null)return 'Unavailable in this projection'
+ if(value===undefined||value===null)return t("Unavailable in this projection")
  if(typeof value==='string')return value
- const metric=facts(value);if(metric.value===undefined||metric.value===null)return 'Unavailable · '+String(metric.evidence??'UNAVAILABLE')
+ const metric=facts(value);if(metric.value===undefined||metric.value===null)return t("Unavailable · ")+String(metric.evidence??'UNAVAILABLE')
  const amount=typeof metric.value==='object'?facts(metric.value):null
  return (amount?String(amount.amount)+' '+String(amount.currency):String(metric.value))+' · '+String(metric.evidence??'VERIFIED')
 }

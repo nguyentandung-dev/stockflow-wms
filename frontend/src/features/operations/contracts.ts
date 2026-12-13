@@ -1,4 +1,5 @@
-﻿import {decodeFacts,facts,type Fact,type Facts} from '../purchasing/contracts'
+import { t } from '../../shared/i18n/locale'
+import {decodeFacts,facts,type Fact,type Facts} from '../purchasing/contracts'
 import {int64} from '../../shared/api/numbers'
 import {exactDecimal} from '../catalog/contracts'
 export type OperationKind='stock-transfers'|'stock-adjustments'
@@ -16,9 +17,9 @@ export function operationLine(kind:OperationKind,line:Record<string,string>,id?:
  body.batchId=line.batchId?int64(line.batchId):null
  body.enteredQuantity=exactDecimal(line.enteredQuantity,14,6,true)
  if(kind==='stock-adjustments'){
-  if(!['INCREASE','DECREASE'].includes(line.direction))throw new Error('Select an adjustment direction.')
+  if(!['INCREASE','DECREASE'].includes(line.direction))throw new Error(t("Select an adjustment direction."))
   body.direction=line.direction
-  if(!line.evidenceReference.trim()||line.evidenceReference.length>200)throw new Error('Provide an evidence reference.')
+  if(!line.evidenceReference.trim()||line.evidenceReference.length>200)throw new Error(t("Provide an evidence reference."))
   body.evidenceReference=line.evidenceReference.trim()
   if(line.direction==='INCREASE')body.positiveUnitCost=exactDecimal(line.positiveUnitCost,14,6,true)
  }

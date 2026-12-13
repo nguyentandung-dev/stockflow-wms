@@ -1,3 +1,4 @@
+import { t } from '../shared/i18n/locale'
 import { createContext, useContext } from 'react'
 import { LosslessNumber } from 'lossless-json'
 import { positiveId } from '../shared/api/numbers'
@@ -9,11 +10,11 @@ export const allWarehouses = 'all'
 export function decodeWarehousePage(value: unknown, user: CurrentUser) {
   const data = value as { content?: unknown; totalElements?: unknown } | null
   if (!Array.isArray(data?.content) || !(data.totalElements instanceof LosslessNumber) ||
-    !/^\d+$/.test(data.totalElements.value)) throw new TypeError('Invalid warehouse page')
+    !/^\d+$/.test(data.totalElements.value)) throw new TypeError(t("Invalid warehouse page"))
   const warehouses: Warehouse[] = data.content.flatMap((row: Record<string, unknown>) => {
     const id = positiveId(row.id)
     if (row.status !== 'ACTIVE' || !hasWarehouse(user, id)) return []
-    if (typeof row.name !== 'string' || typeof row.code !== 'string') throw new TypeError('Invalid warehouse')
+    if (typeof row.name !== 'string' || typeof row.code !== 'string') throw new TypeError(t("Invalid warehouse"))
     return [{ id, name: row.name, code: row.code }]
   })
   return { warehouses, total: BigInt(data.totalElements.value) }
@@ -38,6 +39,6 @@ export const WarehouseContext = createContext<{
 
 export function useWarehouseScope() {
   const scope = useContext(WarehouseContext)
-  if (!scope) throw new Error('Warehouse scope provider is missing.')
+  if (!scope) throw new Error(t("Warehouse scope provider is missing."))
   return scope
 }

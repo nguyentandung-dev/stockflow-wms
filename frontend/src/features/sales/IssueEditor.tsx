@@ -1,3 +1,4 @@
+import { t, useLocale } from '../../shared/i18n/locale'
 import {useEffect,useRef,useState,type FormEvent} from 'react'
 import {useBlocker} from 'react-router'
 import {useAuth} from '../auth/auth-context'
@@ -11,6 +12,8 @@ import {OrderPicker,ReferencePicker} from '../catalog/Lookup'
 import {useWarehouseScope} from '../../app/warehouse-scope'
 type Line={key:string;id?:string;credential:string;unit:string;quantity:string}
 export function IssueEditor({detail,sourceId,close,saved}:{detail?:Facts;sourceId?:string;close:()=>void;saved:(id:string)=>void}){
+  useLocale()
+
  const {session}=useAuth()
  const scope=useWarehouseScope()
  const header=detail?facts(detail.issue):null
@@ -50,26 +53,25 @@ export function IssueEditor({detail,sourceId,close,saved}:{detail?:Facts;sourceI
    unsaved.current=false;setLines([]);saved(text(facts(result.issue).id))
   }catch(failure){setError(catalogMessage(failure,true));requestAnimationFrame(()=>errorSummary.current?.focus())}finally{setBusy(false)}
  }
- return <Dialog title={header?'Edit goods issue':'Create goods issue'} close={requestClose}>
-  {(discard||blocker.state==='blocked')&&<Notification>Discard unsaved issue changes?
-   <Button onClick={()=>{unsaved.current=false;if(blocker.state==='blocked')blocker.proceed();close()}}>Discard changes</Button>
-   <Button onClick={()=>{setDiscard(false);if(blocker.state==='blocked')blocker.reset()}}>Keep editing</Button>
+ return <Dialog title={header?t("Edit goods issue"):t("Create goods issue")} close={requestClose}>
+  {(discard||blocker.state==='blocked')&&<Notification>{t("Discard unsaved issue changes? ")}<Button onClick={()=>{unsaved.current=false;if(blocker.state==='blocked')blocker.proceed();close()}}>{t("Discard changes")}</Button>
+   <Button onClick={()=>{setDiscard(false);if(blocker.state==='blocked')blocker.reset()}}>{t("Keep editing")}</Button>
   </Notification>}
   <form className="document-editor" onSubmit={save} onChange={event=>{if(event.target instanceof HTMLInputElement&&event.target.type==='search')return;unsaved.current=true}}>
    <fieldset disabled={busy||discard} className="catalog-fields">
-    <OrderPicker name="sourceOrder" label="Confirmed sales order ID" sales warehouse={scope.selection} value={source} disabled={Boolean(header||sourceId)} onPick={setSource}/>
-    <label>Issued at (ISO offset)<Input name="issuedAt" defaultValue={text(header?.issuedAt)}/></label>
-    <label>Note<Input name="note" maxLength={2000} defaultValue={text(header?.note)}/></label>
+    <OrderPicker name="sourceOrder" label={t("Confirmed sales order ID")} sales warehouse={scope.selection} value={source} disabled={Boolean(header||sourceId)} onPick={setSource}/>
+    <label>{t("Issued at (ISO offset)")}<Input name="issuedAt" defaultValue={text(header?.issuedAt)}/></label>
+    <label>{t("Note")}<Input name="note" maxLength={2000} defaultValue={text(header?.note)}/></label>
    </fieldset>
-   {lines.map((line,index)=><fieldset className="surface document-line-editor" aria-describedby={error?'sales-editor-error':undefined} key={line.key} disabled={busy||discard}><legend>Claim {index+1}{line.id?' · ID '+line.id:''}</legend>
-    <label>Recipient-bound preselection credential<Input type="password" autoComplete="off" required={!line.id} value={line.credential} maxLength={4096} onChange={event=>update(line.key,'credential',event.target.value)}/></label>
-    <ReferencePicker name={'unit-'+line.key} label="Entered unit" resource="units" value={line.unit} onPick={value=>update(line.key,'unit',value)}/>
-    <label>Whole-reservation entered quantity<Input required value={line.quantity} inputMode="decimal" onChange={event=>update(line.key,'quantity',event.target.value)}/></label>
-    <Button onClick={()=>{unsaved.current=true;if(line.id)setRemoved(current=>[...current,line.id!]);setLines(current=>current.filter(row=>row.key!==line.key))}}>Remove claim</Button>
+   {lines.map((line,index)=><fieldset className="surface document-line-editor" aria-describedby={error?'sales-editor-error':undefined} key={line.key} disabled={busy||discard}><legend>{t("Claim ")}{index+1}{line.id?t(" · ID ")+line.id:''}</legend>
+    <label>{t("Recipient-bound preselection credential")}<Input type="password" autoComplete="off" required={!line.id} value={line.credential} maxLength={4096} onChange={event=>update(line.key,'credential',event.target.value)}/></label>
+    <ReferencePicker name={'unit-'+line.key} label={t("Entered unit")} resource="units" value={line.unit} onPick={value=>update(line.key,'unit',value)}/>
+    <label>{t("Whole-reservation entered quantity")}<Input required value={line.quantity} inputMode="decimal" onChange={event=>update(line.key,'quantity',event.target.value)}/></label>
+    <Button onClick={()=>{unsaved.current=true;if(line.id)setRemoved(current=>[...current,line.id!]);setLines(current=>current.filter(row=>row.key!==line.key))}}>{t("Remove claim")}</Button>
    </fieldset>)}
-   <Button disabled={busy||discard||lines.length>=200} onClick={()=>{unsaved.current=true;setLines(current=>[...current,{key:crypto.randomUUID(),credential:'',unit:'',quantity:''}])}}>Add preselected allocation</Button>
-   {error&&<div id="sales-editor-error" ref={errorSummary} tabIndex={-1}><Notification error>{error}</Notification></div>}
-   <div className="catalog-actions document-editor-actions"><Button type="submit" disabled={busy||discard}>Save draft</Button><Button disabled={busy} onClick={requestClose}>Cancel</Button></div>
+   <Button disabled={busy||discard||lines.length>=200} onClick={()=>{unsaved.current=true;setLines(current=>[...current,{key:crypto.randomUUID(),credential:'',unit:'',quantity:''}])}}>{t("Add preselected allocation")}</Button>
+   {error&&<div id="sales-editor-error" ref={errorSummary} tabIndex={-1}><Notification error>{t(error)}</Notification></div>}
+   <div className="catalog-actions document-editor-actions"><Button type="submit" disabled={busy||discard}>{t("Save draft")}</Button><Button disabled={busy} onClick={requestClose}>{t("Cancel")}</Button></div>
   </form>
  </Dialog>
 }
