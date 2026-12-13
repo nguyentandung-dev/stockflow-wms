@@ -1,6 +1,7 @@
 ﻿import { useEffect, type ReactNode } from 'react'
 import { AuthContext } from './auth-context'
 import type { Session } from './session'
+import { ProfileProvider } from '../profile/ProfileProvider'
 
 export function AuthProvider({ session, children }: { session: Session; children: ReactNode }) {
   useEffect(() => {
@@ -9,5 +10,5 @@ export function AuthProvider({ session, children }: { session: Session; children
     window.addEventListener('focus', recheck)
     return () => window.removeEventListener('focus', recheck)
   }, [session])
-  return <AuthContext.Provider value={session}>{children}</AuthContext.Provider>
+  return <AuthContext.Provider value={session}><ProfileProvider session={session}>{children}</ProfileProvider></AuthContext.Provider>
 }

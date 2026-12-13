@@ -206,7 +206,7 @@ class SecurityIntegrationTests {
         var handlers = mappings.getHandlerMethods().entrySet().stream()
                 .filter(entry -> entry.getKey().getPatternValues().stream().anyMatch(path -> path.startsWith("/api/v1/")))
                 .toList();
-        assertThat(handlers).hasSize(160).allSatisfy(entry -> {
+        assertThat(handlers).hasSize(163).allSatisfy(entry -> {
             Class<?> controller = entry.getValue().getBeanType();
             assertThat(controller.getPackageName()).isIn(
                     "com.nguyentandung.stockflow.wms.auth.api", "com.nguyentandung.stockflow.wms.catalog.api",
@@ -222,7 +222,13 @@ class SecurityIntegrationTests {
                             || type.getName().equals("jakarta.persistence.EntityManager"));
         });
         assertThat(handlers.stream().filter(entry ->
-                entry.getValue().getBeanType().getPackageName().endsWith(".auth.api"))).hasSize(26);
+                entry.getValue().getBeanType().getPackageName().endsWith(".auth.api"))).hasSize(29);
+        assertThat(handlers.stream()
+                .filter(entry -> entry.getValue().getBeanType().getSimpleName().equals("ProfileController"))
+                .flatMap(entry -> entry.getKey().getMethodsCondition().getMethods().stream()
+                        .flatMap(method -> entry.getKey().getPatternValues().stream().map(path -> method + " " + path)))
+                .toList()).containsExactlyInAnyOrder("GET /api/v1/me/profile", "PUT /api/v1/me/profile",
+                        "POST /api/v1/me/profile/reset");
         var reportingPaths = handlers.stream()
                 .filter(entry -> entry.getValue().getBeanType().getPackageName().endsWith(".reporting.api"))
                 .flatMap(entry -> entry.getKey().getMethodsCondition().getMethods().stream()

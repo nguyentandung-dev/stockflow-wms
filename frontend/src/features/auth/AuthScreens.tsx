@@ -4,6 +4,9 @@ import { Link, Navigate } from 'react-router'
 import { ApiError } from '../../shared/api/client'
 import { useAuth } from './auth-context'
 import { ModuleIcon } from '../../shared/ui/ModuleIcon'
+import { ProfileForm } from '../profile/ProfileForm'
+import { Button, Card } from '../../shared/ui/controls'
+import '../profile/account.css'
 
 function message(error: unknown, action: 'login' | 'password' | 'logout') {
   if (error instanceof ApiError) {
@@ -91,28 +94,36 @@ export function Account() {
   const { session, state } = useAuth()
   const [confirmAll, setConfirmAll] = useState(false)
   if (state.status !== 'authenticated') return null
-  return <>
+  return <div className="account-page">
     <h1>{t("Account security")}</h1>
-    <dl>
+    <p className="account-intro">{t('Manage your profile, display preferences and sign-in sessions.')}</p>
+    <div className="account-cards">
+    <Card><ProfileForm /></Card>
+    <Card>
+    <h2>{t('Security and sessions')}</h2>
+    <p className="account-description">{t('Manage your password and where you are signed in.')}</p>
+    <dl className="account-identity">
       <dt>{t("Signed in as")}</dt><dd>{state.user.username}</dd>
       <dt>{t("Roles")}</dt><dd>{state.user.roles.join(', ') || t("None assigned")}</dd>
       <dt>{t("Warehouse access")}</dt>
       <dd>{state.user.warehouseScope.globalAccess ? t("All authorized warehouses") :
-        `${state.user.warehouseScope.warehouseIds.length} assigned`}</dd>
+        t('{0} assigned', {0: state.user.warehouseScope.warehouseIds.length})}</dd>
     </dl>
-    <div className="actions">
+    <div className="account-actions account-security-actions">
       <Link to="/account/change-password">{t("Change password")}</Link>
-      <button onClick={() => { void session.logout().catch(() => undefined) }}>{t("Sign out")}</button>
-      {!confirmAll && <button className="secondary" onClick={() => setConfirmAll(true)}>{t("Sign out all sessions")}</button>}
+      <Button className="secondary" onClick={() => { void session.logout().catch(() => undefined) }}>{t("Sign out")}</Button>
+      {!confirmAll && <Button className="secondary account-session-danger" onClick={() => setConfirmAll(true)}>{t("Sign out all sessions")}</Button>}
     </div>
-    {confirmAll && <div className="notice">
+    {confirmAll && <div className="notice account-confirm" role="group" aria-label={t('Sign out all sessions')}>
       <p>{t("Sign out of StockFlow on every device?")}</p>
-      <div className="actions">
-        <button onClick={() => { void session.logout(true).catch(() => undefined) }}>{t("Confirm sign-out")}</button>
-        <button className="secondary" onClick={() => setConfirmAll(false)}>{t("Cancel")}</button>
+      <div className="account-actions">
+        <Button className="secondary account-session-danger" onClick={() => { void session.logout(true).catch(() => undefined) }}>{t("Confirm sign-out")}</Button>
+        <Button className="secondary" onClick={() => setConfirmAll(false)}>{t("Cancel")}</Button>
       </div>
     </div>}
-  </>
+    </Card>
+    </div>
+  </div>
 }
 
 export function ChangePassword() {
