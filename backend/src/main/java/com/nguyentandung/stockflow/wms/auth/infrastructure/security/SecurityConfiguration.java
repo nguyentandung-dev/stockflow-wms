@@ -60,12 +60,12 @@ class SecurityConfiguration {
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
                         .requestMatchers(HttpMethod.HEAD, "/actuator/health").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/refresh").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/auth/mfa/verify").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/auth/browser/csrf").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/browser/login",
                                 "/api/v1/auth/browser/refresh", "/api/v1/auth/browser/logout",
                                 "/api/v1/auth/browser/recovery/request", "/api/v1/auth/browser/recovery/check",
-                                "/api/v1/auth/browser/recovery/reset").permitAll()
+                                "/api/v1/auth/browser/recovery/reset", "/api/v1/auth/browser/mfa/verify").permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(exceptions -> exceptions
                         .authenticationEntryPoint(unauthorized)

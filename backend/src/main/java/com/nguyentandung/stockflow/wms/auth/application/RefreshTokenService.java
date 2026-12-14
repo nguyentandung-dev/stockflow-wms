@@ -25,15 +25,18 @@ class RefreshTokenService {
     private final RefreshTokenRepository tokens;
     private final UserRepository users;
     private final SecurityAudit audit;
+    private final AccountMfa mfa;
 
-    RefreshTokenService(RefreshTokenRepository tokens, UserRepository users, SecurityAudit audit) {
+    RefreshTokenService(RefreshTokenRepository tokens, UserRepository users, SecurityAudit audit, AccountMfa mfa) {
         this.tokens = tokens;
         this.users = users;
         this.audit = audit;
+        this.mfa = mfa;
     }
 
-    Issued open(User user, Instant now) {
-        return issue(user, UUID.randomUUID(), now.plus(SESSION_LIFETIME).truncatedTo(ChronoUnit.MICROS));
+    Issued open(User user, Instant now, boolean completedMfa) {
+        return issue(user, UUID.randomUUID(), now.plus(SESSION_LIFETIME).truncatedTo(ChronoUnit.MICROS),
+                completedMfa ? user.getSecurityVersion() : null);
     }
 
     Rotated rotate(String tokenValue) {
@@ -49,12 +52,13 @@ class RefreshTokenService {
             throw new AuthenticationRejected();
         }
         if (!user.canAuthenticate(now) || previous.getRevokedAt() != null
-                || !previous.getExpiresAt().isAfter(now.plusSeconds(1))) {
+                || !previous.getExpiresAt().isAfter(now.plusSeconds(1))
+                || (mfa.enrolled(userId) && !java.util.Objects.equals(previous.getMfaSecurityVersion(), user.getSecurityVersion()))) {
             throw new AuthenticationRejected();
         }
         previous.rotate(now);
         tokens.flush();
-        return new Rotated(user, issue(user, previous.getFamilyId(), previous.getExpiresAt()));
+        return new Rotated(user, issue(user, previous.getFamilyId(), previous.getExpiresAt(), previous.getMfaSecurityVersion()));
     }
 
     void revokeBrowserFamily(String tokenValue) {
@@ -79,11 +83,11 @@ class RefreshTokenService {
         }
     }
 
-    private Issued issue(User user, UUID family, Instant expiresAt) {
+    private Issued issue(User user, UUID family, Instant expiresAt, Long mfaSecurityVersion) {
         byte[] bytes = new byte[32];
         random.nextBytes(bytes);
         String value = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-        tokens.save(new RefreshToken(user, hash(value), expiresAt, family));
+        tokens.save(new RefreshToken(user, hash(value), expiresAt, family, mfaSecurityVersion));
         return new Issued(value, family, expiresAt);
     }
 

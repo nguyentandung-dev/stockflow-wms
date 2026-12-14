@@ -42,17 +42,33 @@ class BrowserAuthenticationController {
     }
 
     @PostMapping(value = "/login", consumes = MediaType.APPLICATION_JSON_VALUE)
-    ApiResponse<BrowserSession> login(@Valid @RequestBody AuthenticationController.LoginRequest input,
+    ApiResponse<?> login(@Valid @RequestBody AuthenticationController.LoginRequest input,
             HttpServletRequest request, HttpServletResponse response) {
         cookies.verifyCsrf(request, response);
         limiter.checkLogin(request.getRemoteAddr());
         AuthenticationController.requirePasswordInput(input.password());
         String previous = cookies.refreshToken(request);
-        LoginResponse session = authentication.login(input.username(), input.password());
+        var outcome = authentication.login(input.username(), input.password(), binding(request), request.getRemoteAddr());
+        if (outcome.challenge() != null) return ApiResponse.success("MFA required", outcome.challenge());
+        if (previous != null) authentication.logoutByRefreshToken(previous);
+        return session(outcome.session(), response);
+    }
+
+    @PostMapping("/mfa/verify")
+    ApiResponse<BrowserSession> verifyMfa(@Valid @RequestBody AuthenticationController.MfaProof input,
+            HttpServletRequest request, HttpServletResponse response) {
+        cookies.verifyCsrf(request, response);
+        String previous = cookies.refreshToken(request);
+        LoginResponse session = authentication.completeMfa(input.challenge(), input.proof(),
+                binding(request), request.getRemoteAddr());
         if (previous != null) {
             authentication.logoutByRefreshToken(previous);
         }
         return session(session, response);
+    }
+
+    private static String binding(HttpServletRequest request) {
+        return "browser:" + request.getHeader("X-StockFlow-CSRF");
     }
 
     @PostMapping("/refresh")

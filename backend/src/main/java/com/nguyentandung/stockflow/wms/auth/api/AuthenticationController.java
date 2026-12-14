@@ -33,10 +33,27 @@ class AuthenticationController {
     }
 
     @PostMapping("/login")
-    ApiResponse<LoginResponse> login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
+    ApiResponse<?> login(@Valid @RequestBody LoginRequest request, HttpServletRequest http,
+            jakarta.servlet.http.HttpServletResponse response) {
+        response.setHeader("Cache-Control", "no-store");
         limiter.checkLogin(http.getRemoteAddr());
         requirePasswordInput(request.password());
-        return ApiResponse.success("Authenticated", authentication.login(request.username(), request.password()));
+        var outcome = authentication.login(request.username(), request.password(), "api", http.getRemoteAddr());
+        if (outcome.challenge() != null) return ApiResponse.success("MFA required", outcome.challenge());
+        return ApiResponse.success("Authenticated", outcome.session());
+    }
+
+    @PostMapping("/mfa/verify")
+    org.springframework.http.ResponseEntity<ApiResponse<LoginResponse>> verifyMfa(@Valid @RequestBody MfaProof input,
+            HttpServletRequest http) {
+        var result = authentication.completeMfa(input.challenge(), input.proof(), "api", http.getRemoteAddr());
+        return org.springframework.http.ResponseEntity.ok().cacheControl(org.springframework.http.CacheControl.noStore())
+                .body(ApiResponse.success("Authenticated", result));
+    }
+
+    record MfaProof(@jakarta.validation.constraints.Pattern(regexp="[A-Za-z0-9_-]{43}") @NotBlank String challenge,
+                    @NotBlank @Size(max=64) String proof) {
+        @Override public String toString() { return "MfaProof[redacted]"; }
     }
 
     @PostMapping("/refresh")

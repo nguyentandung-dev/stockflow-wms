@@ -7,7 +7,8 @@ const pending = 'blocked:'
 const rotationKey = 'stockflow.cookie-request-pending'
 
 type State =
-  | { status: 'checking' | 'signed-out' | 'expired' | 'unsupported' | 'logout-unconfirmed' }
+  | { status: 'signed-out'; recoveryCodes?: string[]; mfaChanged?: 'enabled' | 'disabled' }
+  | { status: 'checking' | 'expired' | 'unsupported' | 'logout-unconfirmed' }
   | { status: 'authenticated'; user: CurrentUser }
 
 type Coordinator = {
@@ -43,6 +44,22 @@ export function browserCoordinator(): Coordinator | null {
       return () => window.removeEventListener('storage', receive)
     },
   }
+}
+
+function decodeLogin(value: unknown) {
+  if (value && typeof value === 'object' && 'challenge' in value) {
+    if (typeof value.challenge !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(value.challenge)) throw new TypeError()
+    return { challenge: value.challenge } as const
+  }
+  return { session: decodeSession(value) } as const
+}
+
+export function decodeRecoveryCodes(value: unknown): string[] {
+  if (!value || typeof value !== 'object' || !('codes' in value) || !Array.isArray(value.codes) ||
+      value.codes.length !== 10 || !value.codes.every(code => typeof code === 'string' && /^[a-f0-9]{32}$/.test(code))) {
+    throw new TypeError()
+  }
+  return value.codes
 }
 
 export class Session {
@@ -106,15 +123,75 @@ export class Session {
 
   async login(username: string, password: string) {
     const coordinator = this.requireCoordinator()
+    return coordinator.exclusive(async () => {
+      this.syncBoundary()
+      this.dismissRecoveryCodes()
+      try {
+        const csrf = await this.csrf()
+        const result = await this.cookieRequest(() => this.api({ path: `${prefix}/login`, method: 'POST', auth: 'browser', csrf,
+          body: { username, password }, decode: decodeLogin }), true)
+        if ('challenge' in result) return result.challenge
+        this.updateBoundary()
+        this.clear('signed-out')
+        this.install(result.session)
+      } catch (error) {
+        this.handleAmbiguous(error)
+        throw error
+      }
+    })
+  }
+
+  async completeMfa(challenge: string, proof: string) {
+    const coordinator = this.requireCoordinator()
     await coordinator.exclusive(async () => {
       this.syncBoundary()
       try {
         const csrf = await this.csrf()
-        const session = await this.cookieRequest(() => this.api({ path: `${prefix}/login`, method: 'POST', auth: 'browser', csrf,
-          body: { username, password }, decode: decodeSession }), true)
+        const result = await this.cookieRequest(() => this.api({
+          path: `${prefix}/mfa/verify`, method: 'POST', auth: 'browser', csrf,
+          body: { challenge, proof }, decode: decodeSession,
+        }), true)
         this.updateBoundary()
         this.clear('signed-out')
-        this.install(session)
+        this.install(result)
+      } catch (error) {
+        this.handleAmbiguous(error)
+        throw error
+      }
+    })
+  }
+
+  dismissRecoveryCodes() {
+    if (this.state.status === 'signed-out' && this.state.recoveryCodes) {
+      this.publish({ status: 'signed-out', mfaChanged: this.state.mfaChanged })
+    }
+  }
+
+  async mfaStatus<T>(decode: (value: unknown) => T) {
+    return this.api({ path: `${prefix}/mfa/status`, auth: 'browser', browserBearer: this.access ?? undefined,
+      decode, recover: false })
+  }
+
+  async mfaAction<T>(action: 'enroll' | 'confirm' | 'disable' | 'recovery-codes', body: unknown,
+      decode: (value: unknown) => T): Promise<T> {
+    const coordinator = this.requireCoordinator()
+    const originalRevision = this.revision
+    return coordinator.exclusive(async () => {
+      this.syncBoundary()
+      const bearer = this.access
+      if (!bearer || originalRevision !== this.revision) throw new ApiError(401, 'unauthorized')
+      try {
+        const csrf = await this.csrf()
+        const invalidates = action === 'confirm' || action === 'disable'
+        const send = () => this.api({ path: `${prefix}/mfa/${action}`, method: 'POST', auth: 'browser',
+          browserBearer: bearer, csrf, body, decode, recover: false })
+        const result = invalidates ? await this.cookieRequest(send) : await send()
+        if (invalidates) {
+          this.updateBoundary()
+          const codes = action === 'confirm' && Array.isArray(result) ? result as string[] : undefined
+          this.clear('signed-out', codes, action === 'confirm' ? 'enabled' : 'disabled')
+        }
+        return result
       } catch (error) {
         this.handleAmbiguous(error)
         throw error
@@ -320,12 +397,13 @@ export class Session {
     this.cleanup.forEach(handler => handler())
   }
 
-  private clear(status: Exclude<State['status'], 'authenticated'>) {
+  private clear(status: Exclude<State['status'], 'authenticated'>, recoveryCodes?: string[],
+      mfaChanged?: 'enabled' | 'disabled') {
     clearTimeout(this.timer)
     this.access = null
     this.expiresAt = 0
     this.invalidate()
-    this.publish({ status })
+    this.publish(status === 'signed-out' ? { status, recoveryCodes, mfaChanged } : { status })
   }
 
   private publish(state: State) {

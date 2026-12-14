@@ -40,14 +40,18 @@ public class RefreshToken extends CreatedEntity {
     @Column(name = "rotated_at")
     private Instant rotatedAt;
 
+    @Column(name = "mfa_security_version", updatable = false)
+    private Long mfaSecurityVersion;
+
     protected RefreshToken() {
     }
 
-    public RefreshToken(User user, String tokenHash, Instant expiresAt, UUID familyId) {
+    public RefreshToken(User user, String tokenHash, Instant expiresAt, UUID familyId, Long mfaSecurityVersion) {
         this.user = user;
         this.tokenHash = tokenHash;
         this.expiresAt = expiresAt;
         this.familyId = familyId;
+        this.mfaSecurityVersion = mfaSecurityVersion;
     }
 
     public void rotate(Instant now) {

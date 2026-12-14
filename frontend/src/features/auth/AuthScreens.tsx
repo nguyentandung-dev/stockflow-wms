@@ -1,5 +1,6 @@
 import { AccountEmailForm } from '../profile/AccountEmailForm'
 import { AccountSessions } from './AccountSessions'
+import { AccountMfa, RecoveryCodeList } from './AccountMfa'
 import { t, useLocale } from '../../shared/i18n/locale'
 import { useState, useId, useRef, useEffect, type FormEvent } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router'
@@ -30,6 +31,7 @@ export function SignIn() {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [passwordVisible, setPasswordVisible] = useState(false)
+  const [challenge, setChallenge] = useState<string>()
   const passwordRef = useRef<HTMLInputElement>(null)
   const passwordId = useId()
   if (state.status === 'authenticated') return <Navigate to="/workspace" replace />
@@ -42,12 +44,30 @@ export function SignIn() {
     setBusy(true)
     setError('')
     try {
-      await session.login(String(data.get('username')), String(data.get('password')))
+      setChallenge(await session.login(String(data.get('username')), String(data.get('password'))))
     } catch (failure) {
       setError(message(failure, 'login'))
     } finally {
       const password = form.elements.namedItem('password')
       if (password instanceof HTMLInputElement) password.value = ''
+      setBusy(false)
+    }
+  }
+
+  async function verifyMfa(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!challenge || busy) return
+    const form = event.currentTarget
+    const proof = String(new FormData(form).get('proof')).trim()
+    setBusy(true)
+    setError('')
+    try {
+      await session.completeMfa(challenge, proof)
+      setChallenge(undefined)
+    } catch {
+      setError('Two-factor proof was rejected. Check the code or start sign-in again.')
+    } finally {
+      form.reset()
       setBusy(false)
     }
   }
@@ -66,6 +86,12 @@ export function SignIn() {
 
   return <>
     <h1>{t("Sign in to StockFlow")}</h1>
+    {state.status === 'signed-out' && state.mfaChanged && <p role="status">
+      {t(state.mfaChanged === 'enabled' ? 'Two-factor authentication is enabled.' : 'Two-factor authentication is off.')}{' '}
+      {t('Sign in again to continue.')}
+    </p>}
+    {state.status === 'signed-out' && state.recoveryCodes && <RecoveryCodeList codes={state.recoveryCodes}
+      dismiss={() => session.dismissRecoveryCodes()} />}
     {location.state?.passwordChanged === true && <p role="status">{t('Password changed. Sign in again on every device.')}</p>}
     {state.status === 'expired' && <p role="status">{t("Your session ended. Sign in to continue.")}</p>}
     {state.status === 'unsupported' && <p role="alert">
@@ -73,7 +99,15 @@ export function SignIn() {
     {state.status === 'logout-unconfirmed' && <div role="status" className="notice">
       {t(" Your last session change could not be confirmed. Sign out again or start a new session. ")}<button type="button" className="secondary" disabled={busy} onClick={() => void retryLogout()}>{t("Retry sign-out")}</button>
     </div>}
-    <form onSubmit={signIn}>
+    {challenge ? <form onSubmit={verifyMfa}>
+      <p>{t('Enter a current authenticator code or an unused recovery code within five minutes.')}</p>
+      <label>{t('Authenticator or recovery code')}<input name="proof" autoComplete="one-time-code" maxLength={64} required /></label>
+      {error && <p className="notice" role="alert">{t(error)}</p>}
+      <button disabled={busy}>{t('Verify and sign in')}</button>
+      <button type="button" className="secondary" disabled={busy} onClick={() => { setChallenge(undefined); setError('') }}>
+        {t('Start sign-in again')}
+      </button>
+    </form> : <form onSubmit={signIn}>
       <label>{t("Username")}<input name="username" autoComplete="username" maxLength={80} required /></label>
       <div className="login-password-field">
         <label htmlFor={passwordId}>{t("Password")}</label>
@@ -88,7 +122,7 @@ export function SignIn() {
       </div>
       {error && <p className="notice" role="alert">{t(error)}</p>}
       <button disabled={busy || state.status === 'unsupported'}>{busy ? t("Working…") : t("Sign in")}</button>
-    </form>
+    </form>}
     <Link to="/recover-password">{t("Forgot password?")}</Link>
   </>
 }
@@ -129,6 +163,7 @@ export function Account() {
       </div>
     </div>}
     <AccountSessions />
+    <AccountMfa />
     </Card>
     </div>
   </div>

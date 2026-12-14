@@ -206,7 +206,7 @@ class SecurityIntegrationTests {
         var handlers = mappings.getHandlerMethods().entrySet().stream()
                 .filter(entry -> entry.getKey().getPatternValues().stream().anyMatch(path -> path.startsWith("/api/v1/")))
                 .toList();
-        assertThat(handlers).hasSize(171).allSatisfy(entry -> {
+        assertThat(handlers).hasSize(178).allSatisfy(entry -> {
             Class<?> controller = entry.getValue().getBeanType();
             assertThat(controller.getPackageName()).isIn(
                     "com.nguyentandung.stockflow.wms.auth.api", "com.nguyentandung.stockflow.wms.catalog.api",
@@ -222,7 +222,7 @@ class SecurityIntegrationTests {
                             || type.getName().equals("jakarta.persistence.EntityManager"));
         });
         assertThat(handlers.stream().filter(entry ->
-                entry.getValue().getBeanType().getPackageName().endsWith(".auth.api"))).hasSize(37);
+                entry.getValue().getBeanType().getPackageName().endsWith(".auth.api"))).hasSize(44);
         assertThat(handlers.stream()
                 .filter(entry -> entry.getValue().getBeanType().getSimpleName().equals("ProfileController"))
                 .flatMap(entry -> entry.getKey().getMethodsCondition().getMethods().stream()

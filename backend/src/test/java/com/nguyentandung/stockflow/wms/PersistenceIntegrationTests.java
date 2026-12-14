@@ -94,9 +94,11 @@ class PersistenceIntegrationTests {
                     "stock_adjustment_posting_operations", "stocktaking_sessions", "stocktaking_coordinates",
                     "stocktaking_variance_reviews", "stocktaking_corrections", "stocktaking_closures", "user_preferences",
                     "account_email", "email_verification", "local_mail_capture", "email_request_budget",
-                    "password_recovery", "recovery_budget_lock", "recovery_budget_event");
+                    "password_recovery", "recovery_budget_lock", "recovery_budget_event",
+                    "mfa_enrollment", "mfa_pending_enrollment", "mfa_recovery_code", "mfa_login_challenge",
+                    "mfa_budget_lock", "mfa_budget_event");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM flyway_schema_history WHERE success", Integer.class))
-                .isEqualTo(45);
+                .isEqualTo(46);
         assertThat(jdbc.queryForObject(
                 "SELECT count(*) FROM flyway_schema_history WHERE success AND version IN ('1','2','3','4','5','6','7','8','9','10','11','12','13','14','15','16')",
                 Integer.class)).isEqualTo(16);

@@ -29,11 +29,12 @@ public class AuthenticationService {
     private final PermissionResolver permissions;
     private final WarehouseAccessService warehouseAccess;
     private final String unknownAccountHash;
+    private final AccountMfa mfa;
 
     AuthenticationService(DatabaseUserDetailsService accountDetails, UserRepository users, RefreshTokenRepository tokens,
             RefreshTokenService refreshTokens, AccessTokenIssuer accessTokens, PasswordEncoder passwords,
             SecurityAudit audit, AccountProtectionProperties settings, PermissionResolver permissions,
-            WarehouseAccessService warehouseAccess) {
+            WarehouseAccessService warehouseAccess, AccountMfa mfa) {
         this.accountDetails = accountDetails;
         this.users = users;
         this.tokens = tokens;
@@ -44,11 +45,12 @@ public class AuthenticationService {
         this.settings = settings;
         this.permissions = permissions;
         this.warehouseAccess = warehouseAccess;
+        this.mfa = mfa;
         this.unknownAccountHash = passwords.encode(UUID.randomUUID().toString());
     }
 
     @Transactional(noRollbackFor = AuthenticationRejected.class)
-    public LoginResponse login(String username, String password) {
+    public LoginOutcome login(String username, String password, String binding, String remote) {
         DatabaseUserDetailsService.AccountDetails details;
         try {
             details = accountDetails.loadUserByUsername(username);
@@ -69,8 +71,20 @@ public class AuthenticationService {
         }
         user.setFailedLoginAttempts(0);
         user.setLockedUntil(null);
+        if (mfa.enrolled(user.getId())) return new LoginOutcome(null, mfa.challenge(user, binding, remote));
         audit.record(user.getId(), "AUTH_LOGIN_SUCCESS");
-        return response(user, refreshTokens.open(user, now));
+        return new LoginOutcome(response(user, refreshTokens.open(user, now, false)), null);
+    }
+
+    @Transactional(noRollbackFor = AuthenticationRejected.class)
+    public LoginResponse completeMfa(String challenge, String proof, String binding, String remote) {
+        User user = mfa.proveLogin(challenge, proof, binding, remote);
+        audit.record(user.getId(), "AUTH_LOGIN_SUCCESS");
+        return response(user, refreshTokens.open(user, Instant.now(), true));
+    }
+
+    public record LoginOutcome(LoginResponse session, AccountMfa.Challenge challenge) {
+        @Override public String toString() { return "LoginOutcome[redacted]"; }
     }
 
     private void recordFailedAttempt(User user, Instant now) {
