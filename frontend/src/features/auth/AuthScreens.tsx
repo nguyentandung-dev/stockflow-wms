@@ -1,3 +1,4 @@
+import { AccountEmailForm } from '../profile/AccountEmailForm'
 import { t, useLocale } from '../../shared/i18n/locale'
 import { useState, useId, useRef, useEffect, type FormEvent } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router'
@@ -102,6 +103,7 @@ export function Account() {
     <p className="account-intro">{t('Manage your profile, display preferences and sign-in sessions.')}</p>
     <div className="account-cards">
     <Card><ProfileForm /></Card>
+    <Card><AccountEmailForm /></Card>
     <Card>
     <h2>{t('Security and sessions')}</h2>
     <p className="account-description">{t('Manage your password and where you are signed in.')}</p>
