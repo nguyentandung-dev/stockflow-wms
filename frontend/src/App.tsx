@@ -3,19 +3,20 @@ import { createBrowserRouter, createRoutesFromElements, Navigate, Route, RouterP
 import { Workspace, WorkspaceHome, ModulePage } from './app/Workspace'
 import { AuthProvider } from './features/auth/AuthProvider'
 import { Account, ChangePassword, SignIn } from './features/auth/AuthScreens'
+import { PasswordRecovery } from './features/auth/PasswordRecovery'
 import { RequireAccess } from './features/auth/RequireAccess'
 import { browserCoordinator, Session } from './features/auth/session'
 import { Unauthorized } from './shared/ui/controls'
 import { LanguageSelect } from './shared/i18n/LanguageSelect'
 
-function LoginPage() {
+function LoginPage({ recovery = false }: { recovery?: boolean }) {
   useLocale()
   return <main className="security-layout">
     <div className="warehouse-panel" aria-hidden="true" />
     <section className="security-panel" aria-label={t('Account and session')}>
       <div className="brand"><img src="/stockflow-mark.svg" alt="" width="36" height="36" />StockFlow WMS</div>
       <LanguageSelect />
-      <SignIn />
+      {recovery ? <PasswordRecovery /> : <SignIn />}
     </section>
   </main>
 }
@@ -25,6 +26,7 @@ const session = new Session(browserCoordinator())
 const router = createBrowserRouter(createRoutesFromElements(
   <>
     <Route path="/login" element={<LoginPage />} />
+    <Route path="/recover-password" element={<LoginPage recovery />} />
     <Route element={<RequireAccess />}>
       <Route element={<Workspace />}>
         <Route path="/workspace" element={<WorkspaceHome />} />

@@ -88,6 +88,7 @@ export function SignIn() {
       {error && <p className="notice" role="alert">{t(error)}</p>}
       <button disabled={busy || state.status === 'unsupported'}>{busy ? t("Working…") : t("Sign in")}</button>
     </form>
+    <Link to="/recover-password">{t("Forgot password?")}</Link>
   </>
 }
 
