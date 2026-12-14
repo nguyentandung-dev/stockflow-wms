@@ -1,5 +1,15 @@
 // English source messages are stable catalog keys; interpolation never uses HTML.
 export const vi: Readonly<Record<string, string>> = {
+  "Active sessions": "Phiên đang hoạt động",
+  "Load active sessions": "Tải các phiên đang hoạt động",
+  "Sessions could not be loaded.": "Không tải được các phiên.",
+  "Session sign-out could not be confirmed.": "Không xác nhận được việc đăng xuất phiên.",
+  "Current session": "Phiên hiện tại",
+  "Other session": "Phiên khác",
+  "Started {0}": "Bắt đầu lúc {0}",
+  "Last refreshed {0}": "Làm mới lần cuối lúc {0}",
+  "Confirm session sign-out": "Xác nhận đăng xuất phiên",
+  "Sign out this session": "Đăng xuất phiên này",
   "Account email": "Email tài khoản",
   "Verified address": "Địa chỉ đã xác minh",
   "Pending address": "Địa chỉ chờ xác minh",

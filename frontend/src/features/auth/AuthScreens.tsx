@@ -1,4 +1,5 @@
 import { AccountEmailForm } from '../profile/AccountEmailForm'
+import { AccountSessions } from './AccountSessions'
 import { t, useLocale } from '../../shared/i18n/locale'
 import { useState, useId, useRef, useEffect, type FormEvent } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router'
@@ -127,6 +128,7 @@ export function Account() {
         <Button className="secondary" onClick={() => setConfirmAll(false)}>{t("Cancel")}</Button>
       </div>
     </div>}
+    <AccountSessions />
     </Card>
     </div>
   </div>
