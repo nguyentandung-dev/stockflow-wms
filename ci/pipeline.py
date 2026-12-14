@@ -92,6 +92,37 @@ def backend(tests=None):
     if not counts['tests'] or any(counts[k] for k in ('failures','errors','skipped')):raise StageFailure('backend_missing_skipped_or_failed_tests')
 
 
+def emit_playwright_assertions(output):
+    """Forward only the reporter's validated, bounded source metadata; never raw output."""
+    allowed = set(('toBe toEqual toStrictEqual toContain toContainEqual toMatch toMatchObject '
+                   'toBeTruthy toBeFalsy toBeNull toBeUndefined toBeDefined toHaveLength '
+                   'toBeGreaterThan toBeGreaterThanOrEqual toBeLessThan toBeLessThanOrEqual '
+                   'toBeVisible toBeHidden toBeEnabled toBeDisabled toBeEditable toBeFocused '
+                   'toBeChecked toBeEmpty toBeInViewport toHaveText toContainText toHaveValue '
+                   'toHaveValues toHaveAttribute toHaveURL toHaveTitle toHaveCount toHaveClass '
+                   'toHaveCSS toHaveId toHaveJSProperty toHaveAccessibleName toHaveAccessibleDescription toHaveRole').split())
+    for line in output.decode('utf-8', errors='replace').splitlines()[:40]:
+        if not line.startswith('PLAYWRIGHT_ASSERTION '):
+            continue
+        try:
+            row = json.loads(line.removeprefix('PLAYWRIGHT_ASSERTION '))
+            if not isinstance(row, dict) or not row or row.keys() - {'file', 'line', 'matcher'}:
+                continue
+            file = row.get('file')
+            if not isinstance(file, str) or not re.fullmatch(r'frontend/e2e/[A-Za-z0-9_./-]+\.spec\.ts', file):
+                continue
+            source = (ROOT/file).resolve(strict=True)
+            if not source.is_relative_to((ROOT/'frontend/e2e').resolve()):
+                continue
+            if 'line' in row and (type(row['line']) is not int or not 1 <= row['line'] <= len(source.read_text(encoding='utf-8').splitlines())):
+                continue
+            if 'matcher' in row and row['matcher'] not in allowed:
+                continue
+            print('PLAYWRIGHT_ASSERTION ' + json.dumps(row, sort_keys=True))
+        except (ValueError, TypeError, OSError):
+            continue
+
+
 def frontend(installed=False):
     node='node'
     steps=[('install',[str(tool('pnpm')),'install','--frozen-lockfile']),
@@ -112,8 +143,9 @@ def frontend(installed=False):
         except StageFailure:
             if name in ('browser-install','browser'):
                 try:
-                    subprocess.run([node,'scripts/ci-sanitized-reporter.cjs',name.replace('-','_')],
-                                   cwd=ROOT/'frontend',capture_output=True,timeout=10)
+                    report = subprocess.run([node,'scripts/ci-sanitized-reporter.cjs',name.replace('-','_')],
+                                            cwd=ROOT/'frontend',capture_output=True,timeout=10)
+                    emit_playwright_assertions(report.stdout)
                 except (OSError,subprocess.TimeoutExpired):pass
             raise
     write('frontend.json',{'stages':measurements,'browser':'Chromium; session/workspace/posting recovery fixtures; no production TLS bypass'})

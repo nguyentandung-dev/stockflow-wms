@@ -5,14 +5,82 @@ const ts = require('typescript');
 const frontend = path.resolve(__dirname, '..');
 const tests = path.join(frontend, 'e2e');
 const marker = path.resolve(frontend, '../backend/logs/phase137/pipeline/playwright-summary-reported.json');
+const matchers = new Set([
+  'toBe', 'toEqual', 'toStrictEqual', 'toContain', 'toContainEqual', 'toMatch', 'toMatchObject',
+  'toBeTruthy', 'toBeFalsy', 'toBeNull', 'toBeUndefined', 'toBeDefined', 'toHaveLength',
+  'toBeGreaterThan', 'toBeGreaterThanOrEqual', 'toBeLessThan', 'toBeLessThanOrEqual',
+  'toBeVisible', 'toBeHidden', 'toBeEnabled', 'toBeDisabled', 'toBeEditable', 'toBeFocused',
+  'toBeChecked', 'toBeEmpty', 'toBeInViewport', 'toHaveText', 'toContainText', 'toHaveValue',
+  'toHaveValues', 'toHaveAttribute', 'toHaveURL', 'toHaveTitle', 'toHaveCount', 'toHaveClass',
+  'toHaveCSS', 'toHaveId', 'toHaveJSProperty', 'toHaveAccessibleName', 'toHaveAccessibleDescription', 'toHaveRole',
+]);
 
-function publish(text) {
+function publish(text, assertions = []) {
+  const records = assertions.filter(row => row && Object.keys(row).length).slice(0, 20);
   try {
-    if (!process.env.GITHUB_STEP_SUMMARY) return;
-    fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, text, 'utf8');
+    if (process.env.GITHUB_STEP_SUMMARY) {
+      const details = records.length ? 'Playwright assertion metadata\n\n```json\n' + records.map(row => JSON.stringify(row)).join('\n') + '\n```\n' : '';
+      fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, text + details, 'utf8');
+    }
     fs.mkdirSync(path.dirname(marker), { recursive: true });
-    fs.writeFileSync(marker, '{"reported":true}\n');
+    fs.writeFileSync(marker, JSON.stringify({ reported: true, assertions: records }) + '\n');
   } catch { /* Diagnostics must never replace the original test result. */ }
+  for (const row of records) console.log('PLAYWRIGHT_ASSERTION ' + JSON.stringify(row));
+}
+
+function assertionMetadata(location) {
+  // Derive the matcher from an imported expect() call in source, never from an error message/stack.
+  try {
+    if (!location || typeof location.file !== 'string') return null;
+    const file = fs.realpathSync(location.file);
+    const relative = path.relative(fs.realpathSync(tests), file);
+    if (relative.startsWith('..') || path.isAbsolute(relative) || !/^[A-Za-z0-9_./-]+\.spec\.ts$/.test(relative)) return null;
+    const record = { file: 'frontend/e2e/' + relative.replaceAll('\\', '/') };
+    const source = ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
+    if (source.parseDiagnostics.length) return record;
+    const line = location.line;
+    if (!Number.isInteger(line) || line < 1 || line > source.getLineStarts().length) return record;
+    const expectNames = new Set();
+    for (const statement of source.statements) {
+      if (ts.isImportDeclaration(statement) && ts.isStringLiteral(statement.moduleSpecifier) && statement.moduleSpecifier.text === '@playwright/test') {
+        const bindings = statement.importClause?.namedBindings;
+        if (bindings && ts.isNamedImports(bindings)) {
+          for (const entry of bindings.elements) if ((entry.propertyName ?? entry.name).text === 'expect') expectNames.add(entry.name.text);
+        }
+      }
+    }
+    let position;
+    if (location.column !== undefined) {
+      if (!Number.isInteger(location.column) || location.column < 1) return record;
+      position = source.getLineStarts()[line - 1] + location.column - 1;
+      const end = source.getLineStarts()[line] ?? source.end;
+      if (position >= end) return record;
+    }
+    const candidates = [];
+    function visit(node) {
+      if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
+        const matcher = node.expression.name.text;
+        let subject = node.expression.expression;
+        while (ts.isPropertyAccessExpression(subject) && subject.name.text === 'not') subject = subject.expression;
+        if (ts.isCallExpression(subject)) {
+          const callee = subject.expression;
+          const importedExpect = ts.isIdentifier(callee) && expectNames.has(callee.text);
+          const modifiedExpect = ts.isPropertyAccessExpression(callee) && ['soft', 'poll'].includes(callee.name.text) && ts.isIdentifier(callee.expression) && expectNames.has(callee.expression.text);
+          const assertionLine = source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
+          const start = ts.isAwaitExpression(node.parent) ? node.parent.getStart(source) : node.getStart(source);
+          const matchesLocation = position === undefined ? assertionLine === line : start <= position && position < node.end;
+          if ((importedExpect || modifiedExpect) && matchesLocation && (location.matcher === undefined || location.matcher === matcher)) candidates.push({ line: assertionLine, matcher });
+        }
+      }
+      ts.forEachChild(node, visit);
+    }
+    visit(source);
+    if (candidates.length === 1) {
+      record.line = candidates[0].line;
+      if (matchers.has(candidates[0].matcher)) record.matcher = candidates[0].matcher;
+    }
+    return record;
+  } catch { return null; }
 }
 function category(error, status) {
   if (status === 'timedOut') return 'timeout';
@@ -72,16 +140,23 @@ function metadata(test) {
 const escapeCell = value => String(value).replace(/[\\|`<>\[\]*_]/g, character => '\\' + character);
 
 class SanitizedReporter {
-  constructor() { this.started = 0; this.failures = new Map(); this.setup = 'Playwright runner setup'; }
+  constructor() { this.started = 0; this.failures = new Map(); this.assertions = new Map(); this.setup = 'Playwright runner setup'; }
   printsToStdio() { return true; }
   onTestBegin() { this.started++; }
   onError(error) { this.setup = setupStage(error); }
+  onStepEnd(test, _result, step) {
+    if (step.category === 'expect' && step.error) {
+      const assertion = assertionMetadata(step.location);
+      if (assertion) this.assertions.set(test.id, assertion);
+    }
+  }
   onTestEnd(test, result) {
-    if (result.status === test.expectedStatus || result.status === 'skipped') { this.failures.delete(test.id); return; }
+    if (result.status === test.expectedStatus || result.status === 'skipped') { this.failures.delete(test.id); this.assertions.delete(test.id); return; }
     const location = metadata(test);
     this.failures.set(test.id, {
       ...(location ?? { title: '[source metadata unavailable]', file: '[unavailable]', line: '-' }),
       category: category(result.errors?.[0], result.status),
+      assertion: this.assertions.get(test.id) ?? assertionMetadata(result.errors?.[0]?.location),
     });
   }
   onEnd(result) {
@@ -90,7 +165,7 @@ class SanitizedReporter {
     if (!this.failures.size) { publish('Playwright failed stage: test execution (failure metadata unavailable)\n\n'); return; }
     const rows = [...this.failures.values()].slice(0, 20);
     publish('Playwright failure diagnostics\n\n| Test title | Relative source file | Line | Error category |\n| --- | --- | --- | --- |\n' +
-      rows.map(row => '| ' + [row.title, row.file, row.line, row.category].map(escapeCell).join(' | ') + ' |').join('\n') + '\n\n');
+      rows.map(row => '| ' + [row.title, row.file, row.line, row.category].map(escapeCell).join(' | ') + ' |').join('\n') + '\n\n', rows.map(row => row.assertion));
   }
 }
 module.exports = SanitizedReporter;
@@ -99,4 +174,14 @@ module.exports = SanitizedReporter;
 if (require.main === module) {
   const stage = { browser_install: 'Chromium installation', browser: 'Playwright runner setup' }[process.argv[2]];
   if (stage && !fs.existsSync(marker)) publish('Playwright failed setup stage: ' + stage + '\n\n');
+  else if (stage) {
+    try {
+      const saved = JSON.parse(fs.readFileSync(marker, 'utf8'));
+      if (Array.isArray(saved.assertions)) for (const row of saved.assertions.slice(0, 20)) {
+        if (typeof row?.file !== 'string' || !/^frontend\/e2e\/[A-Za-z0-9_./-]+\.spec\.ts$/.test(row.file)) continue;
+        const validated = assertionMetadata({ ...row, file: path.resolve(frontend, '..', row.file) });
+        if (validated) console.log('PLAYWRIGHT_ASSERTION ' + JSON.stringify(validated));
+      }
+    } catch { /* Invalid/stale diagnostics are omitted; the failing stage remains authoritative. */ }
+  }
 }
