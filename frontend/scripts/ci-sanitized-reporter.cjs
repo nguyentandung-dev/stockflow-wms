@@ -15,17 +15,41 @@ const matchers = new Set([
   'toHaveCSS', 'toHaveId', 'toHaveJSProperty', 'toHaveAccessibleName', 'toHaveAccessibleDescription', 'toHaveRole',
 ]);
 
-function publish(text, assertions = []) {
+const focusControls = new Set([
+  'CURRENT_PASSWORD', 'NEW_PASSWORD', 'CONFIRM_PASSWORD', 'SHOW_TOGGLE', 'SUBMIT', 'VALIDATION_ALERT', 'OTHER',
+]);
+const focusTypes = new Set(['PASSWORD', 'TEXT', 'OTHER']);
+
+function validatedFocus(row) {
+  if (!row || Object.keys(row).sort().join(',') !== 'active,after,before,events' ||
+      !focusControls.has(row.active) || !focusTypes.has(row.before) || !focusTypes.has(row.after) ||
+      !Array.isArray(row.events) || row.events.length > 16) return null;
+  if (!row.events.every(event => Array.isArray(event) && event.length === 3 &&
+      ['focusin', 'focusout'].includes(event[0]) && focusControls.has(event[1]) && focusControls.has(event[2]))) return null;
+  return { before: row.before, after: row.after, active: row.active, events: row.events };
+}
+
+function focusMetadata(location, result) {
+  if (location?.file !== 'frontend/e2e/password-management.spec.ts' ||
+      location.title !== 'self password guidance, byte boundary and fresh login in en') return null;
+  const description = result.annotations?.find(annotation => annotation.type === 'password-show-focus')?.description;
+  if (typeof description !== 'string' || description.length > 2048) return null;
+  try { return validatedFocus(JSON.parse(description)); } catch { return null; }
+}
+
+function publish(text, assertions = [], focus = null) {
   const records = assertions.filter(row => row && Object.keys(row).length).slice(0, 20);
   try {
     if (process.env.GITHUB_STEP_SUMMARY) {
       const details = records.length ? 'Playwright assertion metadata\n\n```json\n' + records.map(row => JSON.stringify(row)).join('\n') + '\n```\n' : '';
-      fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, text + details, 'utf8');
+      const focusDetails = focus ? '\nEN Show Password focus (event, target, active element)\n\n```json\n' + JSON.stringify(focus) + '\n```\n' : '';
+      fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, text + details + focusDetails, 'utf8');
     }
     fs.mkdirSync(path.dirname(marker), { recursive: true });
-    fs.writeFileSync(marker, JSON.stringify({ reported: true, assertions: records }) + '\n');
+    fs.writeFileSync(marker, JSON.stringify({ reported: true, assertions: records, focus }) + '\n');
   } catch { /* Diagnostics must never replace the original test result. */ }
   for (const row of records) console.log('PLAYWRIGHT_ASSERTION ' + JSON.stringify(row));
+  if (focus) console.log('PLAYWRIGHT_PASSWORD_FOCUS ' + JSON.stringify(focus));
 }
 
 function assertionMetadata(location) {
@@ -157,6 +181,7 @@ class SanitizedReporter {
       ...(location ?? { title: '[source metadata unavailable]', file: '[unavailable]', line: '-' }),
       category: category(result.errors?.[0], result.status),
       assertion: this.assertions.get(test.id) ?? assertionMetadata(result.errors?.[0]?.location),
+      focus: focusMetadata(location, result),
     });
   }
   onEnd(result) {
@@ -165,7 +190,8 @@ class SanitizedReporter {
     if (!this.failures.size) { publish('Playwright failed stage: test execution (failure metadata unavailable)\n\n'); return; }
     const rows = [...this.failures.values()].slice(0, 20);
     publish('Playwright failure diagnostics\n\n| Test title | Relative source file | Line | Error category |\n| --- | --- | --- | --- |\n' +
-      rows.map(row => '| ' + [row.title, row.file, row.line, row.category].map(escapeCell).join(' | ') + ' |').join('\n') + '\n\n', rows.map(row => row.assertion));
+      rows.map(row => '| ' + [row.title, row.file, row.line, row.category].map(escapeCell).join(' | ') + ' |').join('\n') + '\n\n',
+      rows.map(row => row.assertion), rows.find(row => row.focus)?.focus);
   }
 }
 module.exports = SanitizedReporter;
@@ -182,6 +208,8 @@ if (require.main === module) {
         const validated = assertionMetadata({ ...row, file: path.resolve(frontend, '..', row.file) });
         if (validated) console.log('PLAYWRIGHT_ASSERTION ' + JSON.stringify(validated));
       }
+      const focus = validatedFocus(saved.focus);
+      if (focus) console.log('PLAYWRIGHT_PASSWORD_FOCUS ' + JSON.stringify(focus));
     } catch { /* Invalid/stale diagnostics are omitted; the failing stage remains authoritative. */ }
   }
 }
