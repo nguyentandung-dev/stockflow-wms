@@ -16,6 +16,7 @@ async function fixture(page: Page, signedIn = true, language: string | null = nu
     else if (path.endsWith('/refresh')) { status = signedIn ? 200 : 401; data = signedIn ? session() : null }
     else if (path.endsWith('/logout')) { signedIn = false; data = null }
     else if (path.endsWith('/me')) data = user
+    else if (path.endsWith('/me/email')) data = { captureEnabled: false, verifiedAddress: null, pendingAddress: null }
     else if (path.includes('/me/profile')) {
       if (loadFailure && route.request().method() === 'GET') status = 503
       if (route.request().method() !== 'GET') {
@@ -65,7 +66,7 @@ test('profile saves and resets in EN/VI and preserves edits on version conflicts
   api.conflict(true)
   await page.getByLabel(vi['Display name'], { exact: true }).fill('Unsaved Draft')
   await page.getByRole('button', { name: vi['Save preferences'], exact: true }).click()
-  await expect(page.getByRole('alert')).toHaveText(vi['Preferences changed elsewhere. Your edits are kept. Reload and review before saving.'])
+  await expect(page.getByRole('region', { name: vi['Profile and preferences'], exact: true }).getByRole('alert')).toHaveText(vi['Preferences changed elsewhere. Your edits are kept. Reload and review before saving.'])
   await expect(page.getByLabel(vi['Display name'], { exact: true })).toHaveValue('Unsaved Draft')
   await expect(page.getByRole('button', { name: vi['Save preferences'], exact: true })).toBeDisabled()
   api.conflict(false)
@@ -132,7 +133,7 @@ test('account cards keep one primary preference action, accessible controls and 
     await page.locator('.language-select select').selectOption(locale)
     for (const width of [1440, 375, 320]) {
       await page.setViewportSize({ width, height: 900 })
-      await expect(page.locator('.account-cards > .surface')).toHaveCount(2)
+      await expect(page.locator('.account-cards > .surface')).toHaveCount(3)
       expect((await page.locator('.account-page').boundingBox())!.width).toBeLessThanOrEqual(900)
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
       await expect(page.locator('.account-cards > .surface').first().locator('button:not(.secondary)')).toHaveCount(1)
@@ -156,7 +157,7 @@ test('account load failure surfaces secondary Reload and recovers without a norm
   const api = await fixture(page)
   api.failLoad(true)
   await page.goto('/account')
-  await expect(page.getByRole('alert')).toHaveText('Preferences could not be loaded.')
+  await expect(page.getByRole('region', { name: 'Profile and preferences', exact: true }).getByRole('alert')).toHaveText('Preferences could not be loaded.')
   const reload = page.getByRole('button', { name: 'Reload preferences', exact: true })
   await expect(reload).toHaveClass('secondary')
   api.failLoad(false)
