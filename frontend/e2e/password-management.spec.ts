@@ -5,6 +5,44 @@ function text(source: string, language: 'en' | 'vi', values: string[] = []) {
   return (language === 'vi' ? vi[source] ?? source : source).replace(/\{(\d+)\}/g, (_: string, index: string) => values[Number(index)] ?? '')
 }
 
+function recordShowFocus(page: Page) {
+  return page.evaluateHandle(() => {
+    const controller = new AbortController()
+    const field = document.querySelector<HTMLInputElement>('input[name="newPassword"]')
+    const form = field?.form
+    const control = (element: EventTarget | null) => {
+      if (!form || !(element instanceof HTMLElement) || !form.contains(element)) return 'OTHER'
+      if (element instanceof HTMLInputElement) {
+        if (element === field) return 'NEW_PASSWORD'
+        if (element.name === 'currentPassword') return 'CURRENT_PASSWORD'
+        if (element.name === 'confirmPassword') return 'CONFIRM_PASSWORD'
+      }
+      if (element instanceof HTMLButtonElement) {
+        if (element.type === 'submit') return 'SUBMIT'
+        if (field?.id && element.getAttribute('aria-controls') === field.id) return 'SHOW_TOGGLE'
+      }
+      return element.getAttribute('role') === 'alert' ? 'VALIDATION_ALERT' : 'OTHER'
+    }
+    const inputType = () => field?.type === 'password' ? 'PASSWORD' : field?.type === 'text' ? 'TEXT' : 'OTHER'
+    let before = 'OTHER'
+    const events: string[][] = []
+    const options = { capture: true, signal: controller.signal }
+    for (const event of ['focusin', 'focusout']) {
+      document.addEventListener(event, e => {
+        if (events.length === 16) events.shift()
+        events.push([event, control(e.target), control(document.activeElement)])
+      }, options)
+    }
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && control(e.target) === 'SHOW_TOGGLE') before = inputType()
+    }, options)
+    return {
+      snapshot: () => ({ before, after: inputType(), active: control(document.activeElement), events }),
+      stop: () => controller.abort(),
+    }
+  })
+}
+
 async function fixture(page: Page, language: 'en' | 'vi', administrator = false) {
   let signedIn = true, changes = 0, resets = 0
   let reject = false
@@ -33,7 +71,7 @@ async function fixture(page: Page, language: 'en' | 'vi', administrator = false)
 
 for (const language of ['en', 'vi'] as const) {
   const t = (source: string, values?: string[]) => text(source, language, values)
-  test(`self password guidance, byte boundary and fresh login in ${language}`, async ({ page, context }) => {
+  test(`self password guidance, byte boundary and fresh login in ${language}`, async ({ page, context }, testInfo) => {
     const api = await fixture(page, language)
     await page.goto('/account/change-password')
     await page.setViewportSize({ width: 320, height: 900 })
@@ -51,13 +89,24 @@ for (const language of ['en', 'vi'] as const) {
     await next.focus(); await next.press('Control+V')
     await expect(next).toHaveValue(over)
     await confirm.fill(over)
+    const focusTrace = language === 'en' ? await recordShowFocus(page).catch(() => undefined) : undefined
     await page.getByRole('button', { name: t('Change password'), exact: true }).click()
     await expect(page.getByRole('alert')).toHaveText(t('Use at least 12 characters and at most 72 UTF-8 bytes.'))
     expect(api.changes()).toBe(0)
     await expect(next).toHaveValue(over)
     const show = page.getByRole('button', { name: t('Show {0}', [t('New password')]), exact: true })
     await show.focus(); await show.press('Enter')
-    await expect(next).toBeFocused(); await expect(next).toHaveAttribute('type', 'text')
+    try {
+      await expect(next).toBeFocused()
+    } catch (failure) {
+      const snapshot = await focusTrace?.evaluate(trace => trace.snapshot()).catch(() => undefined)
+      if (snapshot) testInfo.annotations.push({ type: 'password-show-focus', description: JSON.stringify(snapshot) })
+      throw failure
+    } finally {
+      await focusTrace?.evaluate(trace => trace.stop()).catch(() => undefined)
+      await focusTrace?.dispose().catch(() => undefined)
+    }
+    await expect(next).toHaveAttribute('type', 'text')
     expect(api.changes()).toBe(0)
     await next.press('Tab')
     await page.getByRole('button', { name: t('Hide {0}', [t('New password')]), exact: true }).press('Space')

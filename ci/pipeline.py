@@ -92,8 +92,25 @@ def backend(tests=None):
     if not counts['tests'] or any(counts[k] for k in ('failures','errors','skipped')):raise StageFailure('backend_missing_skipped_or_failed_tests')
 
 
+def password_focus_record(line):
+    controls = {'CURRENT_PASSWORD', 'NEW_PASSWORD', 'CONFIRM_PASSWORD', 'SHOW_TOGGLE',
+                'SUBMIT', 'VALIDATION_ALERT', 'OTHER'}
+    types = {'PASSWORD', 'TEXT', 'OTHER'}
+    row = json.loads(line)
+    if (not isinstance(row, dict) or row.keys() != {'active', 'before', 'after', 'events'}
+            or row['active'] not in controls or row['before'] not in types or row['after'] not in types):
+        return None
+    events = row['events']
+    if not isinstance(events, list) or len(events) > 16:
+        return None
+    if not all(isinstance(event, list) and len(event) == 3 and event[0] in ('focusin', 'focusout')
+               and event[1] in controls and event[2] in controls for event in events):
+        return None
+    return row
+
+
 def emit_playwright_assertions(output):
-    """Forward only the reporter's validated, bounded source metadata; never raw output."""
+    """Forward only validated, bounded browser diagnostics."""
     allowed = set(('toBe toEqual toStrictEqual toContain toContainEqual toMatch toMatchObject '
                    'toBeTruthy toBeFalsy toBeNull toBeUndefined toBeDefined toHaveLength '
                    'toBeGreaterThan toBeGreaterThanOrEqual toBeLessThan toBeLessThanOrEqual '
@@ -102,9 +119,14 @@ def emit_playwright_assertions(output):
                    'toHaveValues toHaveAttribute toHaveURL toHaveTitle toHaveCount toHaveClass '
                    'toHaveCSS toHaveId toHaveJSProperty toHaveAccessibleName toHaveAccessibleDescription toHaveRole').split())
     for line in output.decode('utf-8', errors='replace').splitlines()[:40]:
-        if not line.startswith('PLAYWRIGHT_ASSERTION '):
-            continue
         try:
+            if line.startswith('PLAYWRIGHT_PASSWORD_FOCUS ') and len(line) <= 2048:
+                focus = password_focus_record(line.removeprefix('PLAYWRIGHT_PASSWORD_FOCUS '))
+                if focus is not None:
+                    print('PLAYWRIGHT_PASSWORD_FOCUS ' + json.dumps(focus, sort_keys=True))
+                continue
+            if not line.startswith('PLAYWRIGHT_ASSERTION '):
+                continue
             row = json.loads(line.removeprefix('PLAYWRIGHT_ASSERTION '))
             if not isinstance(row, dict) or not row or row.keys() - {'file', 'line', 'matcher'}:
                 continue
