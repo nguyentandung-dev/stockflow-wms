@@ -64,6 +64,8 @@ export function Workspace() {
   const { state, session } = useAuth()
   const [compact, setCompact] = useState(false)
   const [open, setOpen] = useState(false)
+  const [tooltip, setTooltip] = useState<{ label: string; left: number; top: number }>()
+  const drawerSelection = useRef(false)
   const location = useLocation()
   const mobileToggle = useRef<HTMLButtonElement>(null)
   const sidebar = useRef<HTMLElement>(null)
@@ -73,8 +75,13 @@ export function Workspace() {
     const media = window.matchMedia('(max-width:768px)')
     const element = body.current
     const sync = () => { if (element) element.inert = open && media.matches }
-    sync(); media.addEventListener('change', sync)
-    return () => { media.removeEventListener('change', sync); if (element) element.inert = false }
+    const resize = () => {
+      sync()
+      setTooltip(undefined)
+      if (!media.matches) setOpen(false)
+    }
+    sync(); media.addEventListener('change', resize)
+    return () => { media.removeEventListener('change', resize); if (element) element.inert = false }
   }, [open])
   const previousPath=useRef(location.pathname)
   function closeNavigation(restoreFocus = false) {
@@ -82,65 +89,97 @@ export function Workspace() {
     setOpen(false)
     if (restoreFocus) mobileToggle.current?.focus()
   }
-  useEffect(()=>{if(previousPath.current!==location.pathname)main.current?.focus({preventScroll:true});previousPath.current=location.pathname},[location.pathname])
+  function selectNavigation(path: string) {
+    const restore = open && window.matchMedia('(max-width:768px)').matches
+    drawerSelection.current = restore && path !== location.pathname
+    setTooltip(undefined)
+    closeNavigation(restore)
+  }
+  function showRailTooltip(element: HTMLElement, label: string) {
+    if (!compact || window.matchMedia('(max-width:768px)').matches) return
+    const bounds = element.getBoundingClientRect()
+    setTooltip({ label, left: bounds.right + 8, top: bounds.top + bounds.height / 2 })
+  }
+  useEffect(() => {
+    if (previousPath.current !== location.pathname) {
+      if (!drawerSelection.current) main.current?.focus({ preventScroll: true })
+      drawerSelection.current = false
+    }
+    previousPath.current = location.pathname
+  }, [location.pathname])
   if (state.status !== 'authenticated') return null
   const user = state.user
   const available = modules.filter(entry => canOpen(entry, user.permissions))
   const active = available.find(entry => location.pathname === '/workspace/' + entry.id)
   const groups = [...new Set(available.map(entry => entry.group))]
   const account = location.pathname.startsWith('/account')
-  const navLabel = active?.label ?? (account ? t("Account security") : '')
+  const navLabel = active?.label ?? (account ? "Account security" : "Warehouse workspace")
   return <WarehouseProvider key={JSON.stringify(user)} user={user} allowAll={active?.scope === 'all'}>
     <div className={'workspace' + (compact ? ' compact' : '') + (open ? ' nav-open' : '')}>
       <a className="skip-link" href="#main-content">{t("Skip to content")}</a>
-      <aside ref={sidebar} className="workspace-sidebar" id="workspace-navigation" onKeyDown={event => {
+      <aside ref={sidebar} className="workspace-sidebar" id="workspace-navigation" role={open ? "dialog" : undefined}
+        aria-modal={open || undefined} aria-label={open ? t("Modules") : undefined} onScroll={() => setTooltip(undefined)} onKeyDown={event => {
         if (event.key === 'Escape' && open) {
           closeNavigation(true)
         }
         if (event.key === 'Tab' && open && window.matchMedia('(max-width:768px)').matches) {
-          const items = sidebar.current?.querySelectorAll<HTMLElement>('a,button')
-          const first = items?.[0], last = items?.[items.length - 1]
+          const items = Array.from(sidebar.current?.querySelectorAll<HTMLElement>('a,button') ?? []).filter(item => item.offsetParent !== null)
+          const first = items[0], last = items.at(-1)
           if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus() }
           else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus() }
         }
       }}>
-        <Button className="mobile-nav-close secondary" aria-label={t("Close navigation")} onClick={() => closeNavigation(true)}><ModuleIcon name="close" />{t("Close navigation")}</Button>
-        <Link className="workspace-brand" to="/workspace" onClick={() => closeNavigation(location.pathname === '/workspace')}>
-          <img src="/stockflow-mark.svg" alt="" width="32" height="32" /><span>{t("StockFlow WMS")}</span>
-        </Link>
+        <div className="workspace-sidebar-heading">
+          <Link className="workspace-brand" to="/workspace" aria-label={t("StockFlow WMS")} onClick={() => selectNavigation('/workspace')}>
+            <img src="/stockflow-mark.svg" alt="" width="32" height="32" /><span>{t("StockFlow WMS")}</span>
+          </Link>
+          <Button className="sidebar-toggle secondary" aria-label={compact ? t("Expand sidebar") : t("Collapse sidebar")}
+            title={compact ? t("Expand sidebar") : t("Collapse sidebar")} aria-controls="workspace-navigation"
+            aria-expanded={!compact} onClick={() => { setTooltip(undefined); setCompact(!compact) }}>
+            <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" aria-hidden="true">
+              <rect x="2.5" y="4" width="15" height="12" rx="2" /><path d="M8 4v12" />
+            </svg>
+          </Button>
+        </div>
         <nav aria-label={t("Modules")}>
           {groups.map(group => <section key={group} aria-label={t(group)}>
             <h2>{t(group)}</h2>
             {available.filter(entry => entry.group === group).map(entry =>
-              <NavLink onPointerEnter={()=>preloadModule(entry.id)} onFocus={()=>preloadModule(entry.id)} key={entry.id} to={'/workspace/' + entry.id} onClick={() => closeNavigation(location.pathname === '/workspace/' + entry.id)} title={t(entry.label)}>
+              <NavLink key={entry.id} to={'/workspace/' + entry.id} aria-label={t(entry.label)}
+                onPointerEnter={event => { preloadModule(entry.id); showRailTooltip(event.currentTarget, t(entry.label)) }}
+                onPointerLeave={() => setTooltip(undefined)}
+                onFocus={event => { preloadModule(entry.id); showRailTooltip(event.currentTarget, t(entry.label)) }}
+                onBlur={() => setTooltip(undefined)}
+                onClick={event => { if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) selectNavigation('/workspace/' + entry.id) }}>
                 <span className="nav-mark" aria-hidden="true"><ModuleIcon name={entry.id}/></span>
                 <span>{t(entry.label)}</span>
               </NavLink>)}
           </section>)}
         </nav>
       </aside>
+      {tooltip && <span className="workspace-rail-tooltip" aria-hidden="true" style={{ left: tooltip.left, top: tooltip.top }}>{tooltip.label}</span>}
       {open && <button className="nav-backdrop" aria-label={t("Close navigation backdrop")} tabIndex={-1} onClick={() => closeNavigation(true)} />}
       <div ref={body} className="workspace-body">
         <header className="workspace-top">
-          <LanguageSelect />
-          <Button className="sidebar-toggle secondary" aria-label={compact ? t("Expand sidebar") : t("Collapse sidebar")}
-            aria-controls="workspace-navigation" aria-expanded={!compact} onClick={() => setCompact(!compact)}><ModuleIcon name="menu" /></Button>
           <Button ref={mobileToggle} className="mobile-toggle secondary" aria-label={t("Toggle navigation")} aria-controls="workspace-navigation"
             aria-expanded={open} onClick={() => {
               setOpen(!open)
-              if (!open) requestAnimationFrame(() => sidebar.current?.querySelector('button')?.focus())
+              if (!open) requestAnimationFrame(() => sidebar.current?.querySelector('a')?.focus())
             }}><ModuleIcon name="menu" /></Button>
-          <ScopeSelect allowAll={active?.scope === 'all'} />
-          <Disclosure label={user.username}>
-            <Link to="/account">{t("Account security")}</Link>
-            <Button onClick={() => void session.logout().catch(() => undefined)}>{t("Sign out")}</Button>
-          </Disclosure>
+          <span className="workspace-context">{t(navLabel)}</span>
+          <div className="workspace-top-controls">
+            <ScopeSelect allowAll={active?.scope === 'all'} />
+            <LanguageSelect />
+            <div className="workspace-account-control">
+              <span aria-hidden="true">{t("Account")}</span>
+              <Disclosure label={user.username}>
+                <Link to="/account">{t("Account security")}</Link>
+                <Button onClick={() => void session.logout().catch(() => undefined)}>{t("Sign out")}</Button>
+              </Disclosure>
+            </div>
+          </div>
         </header>
         <main ref={main} id="main-content" tabIndex={-1} className="workspace-main">
-          <nav aria-label={t("Breadcrumb")} className="breadcrumbs">
-            <Link to="/workspace">{t("Workspace")}</Link>{active && <span>{t(active.group)}</span>}
-            {navLabel && <span aria-current="page">{t(navLabel)}</span>}
-          </nav>
           <FeatureBoundary key={location.pathname}><Suspense fallback={<Loading>{t("Loading module…")}</Loading>}><Outlet /></Suspense></FeatureBoundary>
         </main>
       </div>
@@ -158,11 +197,11 @@ export function WorkspaceHome() {
   const { state } = useAuth()
   if (state.status !== 'authenticated') return null
   const dashboard = modules.find(entry => entry.id === 'dashboard')
-  return <><PageHeader title={t("Warehouse workspace")} /><EmptyState>
+  return <><PageHeader title={t("Warehouse workspace")} /><div className="workspace-start"><Card>
     {dashboard && canView(dashboard, state.user) ?
-      <>{t("Choose a module to begin, or open the ")}<Link to="/workspace/dashboard">{t("Dashboard")}</Link>.</> :
+      <><p>{t("Choose an available module from the navigation.")}</p><Link className="workspace-primary-link" to="/workspace/dashboard">{t("Dashboard")}</Link></> :
       t("Choose an available module from the navigation.")}
-  </EmptyState><Card><details><summary>{t("Available modules")}</summary><nav aria-label={t("Workspace module index")}><ul>{modules.filter(entry=>canView(entry,state.user)).map(entry=><li key={entry.id}><Link to={'/workspace/'+entry.id}>{t(entry.label)}</Link></li>)}</ul></nav></details></Card></>
+  </Card></div></>
 }
 
 export function ModulePage() {

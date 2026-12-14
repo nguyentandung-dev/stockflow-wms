@@ -1,0 +1,110 @@
+/* Workspace presentation. Use the existing StockFlow palette. */
+.workspace {
+  --redesign-gutter: 24px;
+  font-family: system-ui, "Segoe UI", Arial, sans-serif;
+  line-height: 1.55;
+}
+.workspace-main, .workspace-top { padding-inline: var(--redesign-gutter); }
+.workspace-main { background: var(--warehouse-gray); }
+.workspace-top { flex-wrap: wrap; min-height: 64px; }
+.workspace-context { flex: 1 1 10rem; min-width: 0; font-weight: 550; overflow-wrap: anywhere; }
+.workspace :is(h1,h2,h3,h4) { font-weight: 550; line-height: 1.3; }
+.workspace :is(button,input:not([type=checkbox],[type=radio]),select) { min-block-size: var(--control-height); }
+.workspace-start, .workspace .account-page { max-inline-size: 44rem; }
+.workspace .account-page { margin-inline: 0; }
+.workspace-primary-link {
+  display: inline-flex; align-items: center; min-block-size: var(--control-height);
+  padding-inline: 12px; border-radius: var(--radius);
+  color: var(--paper); background: var(--steel-dark);
+}
+.account-section-controls, .redesign-filter, .redesign-applied { display: flex; flex-wrap: wrap; gap: 8px 12px; }
+.account-section-controls { margin-block: 8px 16px; }
+.account-section-controls button { flex: 1 1 12rem; }
+.workspace .account-cards > [hidden] { display: none; }
+#account-security-panel:not([hidden]) { display: grid; gap: var(--space-4); }
+.redesign-filter { margin-block-start: 16px; align-items: end; }
+.redesign-filter > label { flex: 1 1 13rem; min-width: 0; }
+.redesign-filter > button { margin-inline-start: auto; }
+.redesign-advanced { flex: 1 0 100%; min-width: 0; }
+.redesign-advanced > summary { display: list-item; padding-block: 6px; min-block-size: var(--control-height); cursor: pointer; }
+.redesign-applied div { display: flex; flex-wrap: wrap; gap: 4px; max-width: 100%; border: 1px solid var(--concrete); padding: 4px 8px; }
+.redesign-applied dd { margin: 0; overflow-wrap: anywhere; font-weight: 550; }
+.redesign-records { table-layout: auto; }
+.redesign-records :is(th,td) { vertical-align: top; overflow-wrap: anywhere; }
+.stocktaking-records td details { margin-block-start: 6px; }
+.redesign-records td dl { margin: 4px 0; }
+.redesign-records td dd { margin-inline-start: 0; }
+.redesign-quantity { font-variant-numeric: tabular-nums; }
+.workspace-sidebar-heading { display: flex; align-items: center; gap: 4px; }
+.workspace-sidebar-heading .workspace-brand { min-width: 0; flex: 1; }
+.workspace .workspace-sidebar .sidebar-toggle {
+  flex: none; min-width: 28px; inline-size: 28px; min-block-size: 28px;
+  padding: 4px; color: var(--paper); background: transparent; border: 1px solid var(--steel);
+}
+.workspace .workspace-sidebar .sidebar-toggle:hover { background: var(--steel); }
+.workspace .workspace-sidebar .sidebar-toggle:focus-visible { outline-color: var(--kraft); }
+.workspace.compact { grid-template-columns: 84px minmax(0,1fr); }
+.compact .workspace-sidebar .workspace-brand { flex: 0 0 26px; padding-inline: 1px; }
+.compact .workspace-sidebar .workspace-brand img { inline-size: 24px; block-size: 24px; }
+.compact .workspace-sidebar nav a { min-block-size: 44px; justify-content: center; padding-inline: 0; }
+.workspace-rail-tooltip {
+  position: fixed; z-index: 12; transform: translateY(-50%); pointer-events: none;
+  max-inline-size: min(16rem, 70vw); padding: 4px 9px; border-radius: var(--radius);
+  background: var(--steel-dark); color: var(--paper); border: 1px solid var(--steel);
+}
+.workspace-top-controls { display: grid; grid-template-columns: minmax(11rem, 17rem) minmax(6rem, 8rem) minmax(8rem, 12rem); gap: 8px 12px; align-items: end; max-inline-size: 100%; }
+.workspace-top-controls :is(.scope-field,.language-select,.workspace-account-control) { min-width: 0; }
+.workspace-top-controls :is(.scope-field label,.language-select,.workspace-account-control) {
+  width: 100%; display: grid; align-content: end; gap: 4px; font-size: var(--text-label);
+  overflow-wrap: anywhere;
+}
+.workspace-top-controls select { min-width: 0; width: 100%; height: var(--control-height); }
+.workspace-account-control .disclosure { margin: 0; }
+.workspace-account-control .disclosure summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  min-height: var(--control-height); height: var(--control-height); padding: 6px 8px;
+  border: 1px solid var(--steel); border-radius: var(--radius); background: var(--paper); line-height: 1.25;
+}
+.workspace-account-control .disclosure summary::after {
+  content: ""; display: block; flex: none; width: 6px; height: 6px;
+  border: solid currentColor; border-width: 0 1px 1px 0; transform: rotate(45deg);
+}
+.workspace-account-control .disclosure[open] summary::after { transform: rotate(225deg); }
+.workspace-account-control .disclosure-panel { top: calc(100% + 4px); min-width: 100%; }
+.workspace-account-control .disclosure-panel > a {
+  display: flex; align-items: center; min-height: var(--control-height);
+  border: 1px solid var(--concrete); border-radius: var(--radius); padding: 6px 8px;
+}
+.dashboard-filter-actions { display: flex; gap: 8px; grid-column: 1 / -1; align-items: stretch; }
+@media (max-width: 768px) {
+  .workspace { --redesign-gutter: 12px; }
+  .workspace.compact { display: block; }
+  .workspace .workspace-sidebar .sidebar-toggle, .workspace-rail-tooltip { display: none; }
+  .workspace.compact .workspace-sidebar nav a { justify-content: flex-start; padding-inline: 8px; }
+  .workspace-top { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: center; }
+  .workspace-top-controls {
+    grid-column: 1 / -1; width: 100%; grid-template-columns: minmax(0,1.45fr) minmax(0,1fr) minmax(0,1.15fr);
+    gap: 8px;
+  }
+  .workspace-top-controls :is(select,.workspace-account-control .disclosure summary) { height: var(--control-touch); }
+  .workspace-account-control .disclosure-panel { right: 0; left: auto; }
+  .dashboard-filter-actions { display: grid; grid-template-columns: minmax(0,1fr); }
+  .workspace :is(button,input:not([type=checkbox],[type=radio]),select) { min-block-size: var(--control-touch); }
+  .account-section-controls, .redesign-filter { display: grid; grid-template-columns: minmax(0,1fr); }
+  .redesign-filter > button { margin-inline-start: 0; }
+  .table-scroll .redesign-records { display: block; width: 100%; min-inline-size: 0; }
+  .redesign-records thead {
+    position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden;
+    clip-path: inset(50%); white-space: nowrap;
+  }
+  .redesign-records :is(caption,tbody,tr,td) { display: block; min-inline-size: 0; }
+  .redesign-records tbody { display: grid; gap: 12px; }
+  .redesign-records tr { border: 1px solid var(--concrete); border-radius: var(--radius); padding: 8px; }
+  .redesign-records td { padding: 4px 8px; border-bottom: 0; }
+  .redesign-records td[data-label]::before { content: attr(data-label); display: block; font-weight: 550; }
+  .redesign-records td button { max-inline-size: 100%; white-space: normal; }
+}
+@media (max-width: 340px) {
+  .workspace-top-controls { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .workspace-top-controls .scope-field { grid-column: 1 / -1; }
+}

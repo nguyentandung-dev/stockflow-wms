@@ -8,7 +8,7 @@ import { useProfile } from './profile-context'
 import { decodeProfile, type Overrides, type Profile } from './contracts'
 import { Button, Input, Select } from '../../shared/ui/controls'
 
-export function ProfileForm() {
+export function ProfileForm({ onBlocked }: { onBlocked?: () => void }) {
   useLocale()
   const { profile, failed, reload } = useProfile()
   const [feedback, setFeedback] = useState('')
@@ -17,10 +17,10 @@ export function ProfileForm() {
     <p role={failed ? 'alert' : 'status'}>{failed ? t('Preferences could not be loaded.') : t('Loading preferences…')}</p>
     {failed && <Button className="secondary" onClick={() => { void reload().catch(() => undefined) }}>{t('Reload preferences')}</Button>}
   </section>
-  return <Editor key={profile.version} profile={profile} feedback={feedback} setFeedback={setFeedback} />
+  return <Editor key={profile.version} profile={profile} feedback={feedback} setFeedback={setFeedback} onBlocked={onBlocked} />
 }
 
-function Editor({ profile, feedback, setFeedback }: { profile: Profile; feedback: string; setFeedback: (value: string) => void }) {
+function Editor({ profile, feedback, setFeedback, onBlocked }: { profile: Profile; feedback: string; setFeedback: (value: string) => void; onBlocked?: () => void }) {
   const { session } = useAuth()
   const { accept, reload } = useProfile()
   const [draft, setDraft] = useState<Overrides>(profile.overrides)
@@ -34,6 +34,7 @@ function Editor({ profile, feedback, setFeedback }: { profile: Profile; feedback
   const nameHelpId = useId()
   const dirty = JSON.stringify(draft) !== JSON.stringify(profile.overrides)
   const blocker = useBlocker(dirty || busy)
+  useEffect(() => { if (blocker.state === "blocked") onBlocked?.() }, [blocker.state, onBlocked])
   useEffect(() => {
     if (!dirty && !busy) return
     const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = '' }

@@ -133,12 +133,20 @@ export function Account() {
   useEffect(()=>{document.title=t("Account security | StockFlow WMS")},[locale])
   const { session, state } = useAuth()
   const [confirmAll, setConfirmAll] = useState(false)
+  const [accountPanel, setAccountPanel] = useState<"preferences" | "security">("preferences")
   if (state.status !== 'authenticated') return null
   return <div className="account-page">
     <h1>{t("Account security")}</h1>
     <p className="account-intro">{t('Manage your profile, display preferences and sign-in sessions.')}</p>
     <div className="account-cards">
-    <Card><ProfileForm /></Card>
+    <div className="account-section-controls" role="group" aria-label={t("Account sections")}>
+      <Button aria-pressed={accountPanel === "preferences"} aria-controls="account-preferences-panel"
+        className={accountPanel === "preferences" ? undefined : "secondary"} onClick={() => setAccountPanel("preferences")}>{t("Profile and preferences")}</Button>
+      <Button aria-pressed={accountPanel === "security"} aria-controls="account-security-panel"
+        className={accountPanel === "security" ? undefined : "secondary"} onClick={() => setAccountPanel("security")}>{t("Security and sessions")}</Button>
+    </div>
+    <div id="account-preferences-panel" hidden={accountPanel !== "preferences"}><Card><ProfileForm onBlocked={() => setAccountPanel("preferences")} /></Card></div>
+    <div id="account-security-panel" hidden={accountPanel !== "security"}>
     <Card><AccountEmailForm /></Card>
     <Card>
     <h2>{t('Security and sessions')}</h2>
@@ -165,6 +173,7 @@ export function Account() {
     <AccountSessions />
     <AccountMfa />
     </Card>
+    </div>
     </div>
   </div>
 }

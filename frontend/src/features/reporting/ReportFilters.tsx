@@ -8,7 +8,7 @@ import {heading} from '../inventory/contracts'
 import {correctionAllowed,fieldAllowed,finance,groupAllowed,reports,type ReportKind} from './contracts'
 const primary=['productId','status','from',"to",'postedFrom','postedBefore','horizonDays']
 const options:Record<string,string[]>={availabilityStatus:['AVAILABLE','UNAVAILABLE'],movementType:['RECEIPT','ISSUE','TRANSFER_OUT','TRANSFER_IN','ADJUSTMENT'],direction:['IN','OUT'],dateBasis:['CREATED_AT','POSTED_AT'],mode:['FULL','TARGETED'],expiryStatus:['EXPIRED','EXPIRING','OUTSIDE_HORIZON','UNDATED'],bucket:['DAY','MONTH']}
-export function ReportFilters({kind,grants,initial,submit}:{kind:ReportKind|'dashboard';grants:string[];initial:Record<string,string>;submit:(event:FormEvent<HTMLFormElement>)=>void}){
+export function ReportFilters({kind,grants,initial,submit,snapshot}:{kind:ReportKind|'dashboard';grants:string[];initial:Record<string,string>;submit:(event:FormEvent<HTMLFormElement>)=>void;snapshot?:()=>void}){
   useLocale()
 
  const scope=useWarehouseScope()
@@ -18,7 +18,10 @@ export function ReportFilters({kind,grants,initial,submit}:{kind:ReportKind|'das
  {groups.length>0&&<label>{t("Group by")}<Select aria-label={t("Group by")} name="groupBy" defaultValue={initial.groupBy??groups[0]}>{groups.map(v=><option key={v} value={v}>{t(v)}</option>)}</Select></label>}
  {[true,false].map(main=><div key={String(main)} className={main?'primary-filter-group':'advanced-filter-group'}>{main?<>{renderFields(true)}</>:<details className="advanced-filters"><summary>{t("More report filters and evidence options")}</summary><div className="catalog-filters">{renderFields(false)}</div></details>}</div>)}
  {kind!=='dashboard'&&<label>{t("Rows per page")}<Select name="limit" aria-label={t("Rows per page")} defaultValue={initial.limit??'20'}>{[20,50,100].map(v=><option key={v} value={v}>{v}</option>)}</Select></label>}
- <Button type="submit">{t("Apply report filters")}</Button>{kind!=='dashboard'&&<Link to={'/workspace/reports?report='+kind}>{t("Clear report filters")}</Link>}
+ {kind==='dashboard' && snapshot ? <div className="dashboard-filter-actions">
+  <Button type="submit">{t("Apply filters")}</Button>
+  <Button type="button" className="secondary" onClick={snapshot}>{t("Use current snapshot")}</Button>
+ </div> : <><Button type="submit">{t("Apply report filters")}</Button>{kind!=='dashboard'&&<Link to={'/workspace/reports?report='+kind}>{t("Clear report filters")}</Link>}</>}
  {Object.keys(initial).length>0&&<p className="applied-filters">{t("Applied: ")}{Object.entries(initial).map(([key,value])=>heading(key)+': '+value).join(' | ')}</p>}
  </form>
  function renderFields(main:boolean){return fields.filter(field=>fieldAllowed(field,grants)&&(primary.includes(field)&&!(['purchasing','sales'].includes(kind)&&['from','to'].includes(field)))===main).map(field=>{
