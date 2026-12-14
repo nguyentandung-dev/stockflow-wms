@@ -63,7 +63,9 @@ class SecurityConfiguration {
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/refresh").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/auth/browser/csrf").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/browser/login",
-                                "/api/v1/auth/browser/refresh", "/api/v1/auth/browser/logout").permitAll()
+                                "/api/v1/auth/browser/refresh", "/api/v1/auth/browser/logout",
+                                "/api/v1/auth/browser/recovery/request", "/api/v1/auth/browser/recovery/check",
+                                "/api/v1/auth/browser/recovery/reset").permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(exceptions -> exceptions
                         .authenticationEntryPoint(unauthorized)

@@ -203,6 +203,12 @@ export class Session {
     return this.coordination
   }
 
+  async recovery<T>(action: 'request' | 'check' | 'reset', body: unknown, decode: (data: unknown) => T) {
+    const csrf = await this.csrf()
+    return this.api({ path: `${prefix}/recovery/${action}`, method: 'POST', auth: 'browser',
+      csrf, body, decode, recover: false })
+  }
+
   private async csrf() {
     return this.api({ path: `${prefix}/csrf`, auth: 'browser', decode: decodeCsrf })
   }

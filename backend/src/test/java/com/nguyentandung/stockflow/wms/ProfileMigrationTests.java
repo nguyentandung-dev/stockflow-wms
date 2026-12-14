@@ -25,7 +25,7 @@ class ProfileMigrationTests {
             var before = jdbc.queryForList("select * from users order by id");
             var roles = jdbc.queryForList("select * from user_roles order by user_id,role_id");
             var flyway = Flyway.configure().dataSource(source).cleanDisabled(true).load();
-            assertThat(flyway.migrate().migrationsExecuted).isEqualTo(1);
+            assertThat(flyway.migrate().migrationsExecuted).isEqualTo(3);
             flyway.validate();
             assertThat(flyway.migrate().migrationsExecuted).isZero();
             assertThat(jdbc.queryForList("select * from users order by id")).isEqualTo(before);
