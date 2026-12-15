@@ -1,5 +1,10 @@
 // English source messages are stable catalog keys; interpolation never uses HTML.
 export const vi: Readonly<Record<string, string>> = {
+  "Warehouse management system": "Hệ thống quản lý kho",
+  "Track your warehouse. Know your stock.": "Theo dõi kho. Kiểm soát tồn.",
+  "Receipts, shipments, and stock counts in one workspace.": "Nhập, xuất và kiểm kê trong cùng một không gian làm việc.",
+  "Warehouse map": "SƠ ĐỒ KHU KHO",
+  "Access your StockFlow workspace.": "Truy cập không gian làm việc StockFlow.",
   "Recovery codes": "Mã khôi phục",
   "Save these codes privately now. Each code works once and will not be shown again.": "Hãy lưu các mã này ở nơi riêng tư. Mỗi mã chỉ dùng một lần và sẽ không hiển thị lại.",
   "I saved my recovery codes": "Tôi đã lưu mã khôi phục",

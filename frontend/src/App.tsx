@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { t, useLocale } from './shared/i18n/locale'
 import { createBrowserRouter, createRoutesFromElements, Navigate, Route, RouterProvider } from 'react-router'
 import { Workspace, WorkspaceHome, ModulePage } from './app/Workspace'
@@ -8,25 +9,41 @@ import { RequireAccess } from './features/auth/RequireAccess'
 import { browserCoordinator, Session } from './features/auth/session'
 import { Unauthorized } from './shared/ui/controls'
 import { LanguageSelect } from './shared/i18n/LanguageSelect'
+import './login-layout.css'
 
-function LoginPage({ recovery = false }: { recovery?: boolean }) {
+function AuthLayout({ children }: { children: ReactNode }) {
   useLocale()
-  return <main className="security-layout">
-    <div className="warehouse-panel" aria-hidden="true" />
-    <section className="security-panel" aria-label={t('Account and session')}>
-      <div className="brand"><img src="/stockflow-mark.svg" alt="" width="36" height="36" />StockFlow WMS</div>
+  return <div className="login-page">
+    <header className="login-header">
+      <div className="login-brand"><img src="/stockflow-mark.svg" alt="" width="32" height="32" />StockFlow <span>WMS</span></div>
       <LanguageSelect />
-      {recovery ? <PasswordRecovery /> : <SignIn />}
-    </section>
-  </main>
+    </header>
+    <main className="login-main">
+      <div className="login-shell">
+        <aside className="login-identity">
+          <p className="login-eyebrow">{t('Warehouse management system')}</p>
+          <h2>{t('Track your warehouse. Know your stock.')}</h2>
+          <p>{t('Receipts, shipments, and stock counts in one workspace.')}</p>
+          <figure className="login-diagram">
+            <img src="/login-shelving.svg" alt="" width="400" height="176" />
+            <figcaption><span>{t('Warehouse map')}</span><span aria-hidden="true">A / B / C</span></figcaption>
+          </figure>
+        </aside>
+        <section className="login-form-panel" aria-label={t('Account and session')}>
+          <div className="login-form-box">{children}</div>
+        </section>
+      </div>
+    </main>
+  </div>
 }
+
 function UnavailablePage() { useLocale(); return <p>{t('Page unavailable')}</p> }
 
 const session = new Session(browserCoordinator())
 const router = createBrowserRouter(createRoutesFromElements(
   <>
-    <Route path="/login" element={<LoginPage />} />
-    <Route path="/recover-password" element={<LoginPage recovery />} />
+    <Route path="/login" element={<AuthLayout><SignIn /></AuthLayout>} />
+    <Route path="/recover-password" element={<AuthLayout><PasswordRecovery /></AuthLayout>} />
     <Route element={<RequireAccess />}>
       <Route element={<Workspace />}>
         <Route path="/workspace" element={<WorkspaceHome />} />

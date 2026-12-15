@@ -33,6 +33,18 @@ export function SignIn() {
   const [passwordVisible, setPasswordVisible] = useState(false)
   const [challenge, setChallenge] = useState<string>()
   const passwordRef = useRef<HTMLInputElement>(null)
+  const usernameRef = useRef<HTMLInputElement>(null)
+  const challengeRef = useRef<HTMLInputElement>(null)
+  const challengeHadFocus = useRef(false)
+  useEffect(() => {
+    if (challenge) {
+      challengeRef.current?.focus()
+      challengeHadFocus.current = true
+    } else if (challengeHadFocus.current) {
+      usernameRef.current?.focus()
+      challengeHadFocus.current = false
+    }
+  }, [challenge])
   const passwordId = useId()
   if (state.status === 'authenticated') return <Navigate to="/workspace" replace />
   if (state.status === 'checking') return <p role="status">{t("Checking your session…")}</p>
@@ -86,6 +98,7 @@ export function SignIn() {
 
   return <>
     <h1>{t("Sign in to StockFlow")}</h1>
+    {!challenge && <p className="login-intro">{t("Access your StockFlow workspace.")}</p>}
     {state.status === 'signed-out' && state.mfaChanged && <p role="status">
       {t(state.mfaChanged === 'enabled' ? 'Two-factor authentication is enabled.' : 'Two-factor authentication is off.')}{' '}
       {t('Sign in again to continue.')}
@@ -101,16 +114,19 @@ export function SignIn() {
     </div>}
     {challenge ? <form onSubmit={verifyMfa}>
       <p>{t('Enter a current authenticator code or an unused recovery code within five minutes.')}</p>
-      <label>{t('Authenticator or recovery code')}<input name="proof" autoComplete="one-time-code" maxLength={64} required /></label>
+      <label>{t('Authenticator or recovery code')}<input ref={challengeRef} name="proof" autoComplete="one-time-code" maxLength={64} required /></label>
       {error && <p className="notice" role="alert">{t(error)}</p>}
       <button disabled={busy}>{t('Verify and sign in')}</button>
       <button type="button" className="secondary" disabled={busy} onClick={() => { setChallenge(undefined); setError('') }}>
         {t('Start sign-in again')}
       </button>
     </form> : <form onSubmit={signIn}>
-      <label>{t("Username")}<input name="username" autoComplete="username" maxLength={80} required /></label>
+      <label>{t("Username")}<input ref={usernameRef} name="username" autoComplete="username" maxLength={80} required /></label>
       <div className="login-password-field">
-        <label htmlFor={passwordId}>{t("Password")}</label>
+        <div className="login-password-heading">
+          <label htmlFor={passwordId}>{t("Password")}</label>
+          <Link to="/recover-password">{t("Forgot password?")}</Link>
+        </div>
         <div className="login-password-control">
           <input ref={passwordRef} id={passwordId} name="password" type={passwordVisible ? 'text' : 'password'} autoComplete="current-password" maxLength={256} required />
           <button type="button" className="login-password-toggle" aria-label={passwordVisible ? t("Hide password") : t("Show password")} aria-controls={passwordId}
@@ -123,7 +139,7 @@ export function SignIn() {
       {error && <p className="notice" role="alert">{t(error)}</p>}
       <button disabled={busy || state.status === 'unsupported'}>{busy ? t("Working…") : t("Sign in")}</button>
     </form>}
-    <Link to="/recover-password">{t("Forgot password?")}</Link>
+    {challenge && <Link to="/recover-password">{t("Forgot password?")}</Link>}
   </>
 }
 

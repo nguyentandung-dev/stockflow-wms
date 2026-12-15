@@ -16,6 +16,13 @@ test('guard, cookie rotation coordination and cross-tab logout in a real browser
     json: { success: true, data: { totalElements: 1,
       content: [{ id: 11, name: 'North', code: 'N', status: 'ACTIVE' }] } },
   }))
+  await context.route('**/api/v1/me/profile?*', route => route.fulfill({
+    json: { success: true, data: {
+      version: 0,
+      overrides: { displayName: null, language: null, timeZone: null },
+      effective: { displayName: user.username, language: 'en', timeZone: 'Asia/Ho_Chi_Minh' },
+    } },
+  }))
   await context.route('**/api/v1/auth/**', async route => {
     const path = new URL(route.request().url()).pathname
     let status = 200
