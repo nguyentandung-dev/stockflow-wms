@@ -4,6 +4,7 @@ import { AccountMfa, RecoveryCodeList } from './AccountMfa'
 import { t, useLocale } from '../../shared/i18n/locale'
 import { useState, useId, useRef, useEffect, type FormEvent } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router'
+import { flushSync } from 'react-dom'
 import { ApiError } from '../../shared/api/client'
 import { useAuth } from './auth-context'
 import { ModuleIcon } from '../../shared/ui/ModuleIcon'
@@ -203,8 +204,17 @@ export function ChangePassword() {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const pending = useRef(false)
-  const errorId=useId();const errorRef=useRef<HTMLParagraphElement>(null)
-  function showError(value:string){setError(value);requestAnimationFrame(()=>errorRef.current?.focus())}
+  const errorId = useId()
+  const errorRef = useRef<HTMLParagraphElement>(null)
+
+  function showError(value: string, focus = true) {
+    if (!focus) {
+      setError(value)
+      return
+    }
+    flushSync(() => setError(value))
+    errorRef.current?.focus()
+  }
   async function change(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (pending.current) return
@@ -220,14 +230,18 @@ export function ChangePassword() {
       return
     }
     pending.current = true
+    let focusMoved = false
+    const recordFocusMove = () => { focusMoved = true }
+    document.addEventListener('focusin', recordFocusMove, { once: true })
     setBusy(true)
     setError('')
     try {
       await session.changePassword(String(data.get('currentPassword')), next)
       navigate('/login', { replace: true, state: { passwordChanged: true } })
     } catch (failure) {
-      showError(message(failure, 'password'))
+      showError(message(failure, 'password'), !focusMoved)
     } finally {
+      document.removeEventListener('focusin', recordFocusMove)
       form.reset()
       pending.current = false
       setBusy(false)
