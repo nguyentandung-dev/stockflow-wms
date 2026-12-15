@@ -15,7 +15,7 @@ function AuthLayout({ children }: { children: ReactNode }) {
   useLocale()
   return <div className="login-page">
     <header className="login-header">
-      <div className="login-brand"><img src="/stockflow-mark.svg" alt="" width="32" height="32" />StockFlow <span>WMS</span></div>
+      <div className="login-brand"><img src="/stockflow-mark.svg" alt="" width="32" height="32" />{t('StockFlow')}{' '}<span>{t('WMS')}</span></div>
       <LanguageSelect />
     </header>
     <main className="login-main">
@@ -26,7 +26,7 @@ function AuthLayout({ children }: { children: ReactNode }) {
           <p>{t('Receipts, shipments, and stock counts in one workspace.')}</p>
           <figure className="login-diagram">
             <img src="/login-shelving.svg" alt="" width="400" height="176" />
-            <figcaption><span>{t('Warehouse map')}</span><span aria-hidden="true">A / B / C</span></figcaption>
+            <figcaption><span>{t('Warehouse map')}</span><span aria-hidden="true">{t('A / B / C')}</span></figcaption>
           </figure>
         </aside>
         <section className="login-form-panel" aria-label={t('Account and session')}>
