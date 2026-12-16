@@ -62,3 +62,25 @@ export function hasWarehouse(user: CurrentUser, warehouseId: string) {
   // Global access still requires the backend to admit the warehouse and action.
   return user.warehouseScope.globalAccess || user.warehouseScope.warehouseIds.includes(warehouseId)
 }
+
+export type MfaStatus = { enrolled: boolean; available: boolean }
+
+export function decodeStatus(value: unknown): MfaStatus {
+  if (!value || typeof value !== 'object' || !('enrolled' in value) || !('available' in value) ||
+      typeof value.enrolled !== 'boolean' || typeof value.available !== 'boolean') throw new TypeError()
+  return { enrolled: value.enrolled, available: value.available }
+}
+
+
+export type OwnSession = { id: string; current: boolean; startedAt: string; lastActiveAt: string }
+
+export function decodeSessions(value: unknown): OwnSession[] {
+  if (!Array.isArray(value)) throw new Error('Invalid session inventory')
+  return value.map(row => {
+    if (!row || typeof row.id !== 'string' || !/^[0-9a-f-]{36}$/.test(row.id) ||
+        typeof row.current !== 'boolean' || typeof row.startedAt !== 'string' ||
+        typeof row.lastActiveAt !== 'string' || !Number.isFinite(Date.parse(row.startedAt)) ||
+        !Number.isFinite(Date.parse(row.lastActiveAt))) throw new Error('Invalid session inventory')
+    return { id: row.id, current: row.current, startedAt: row.startedAt, lastActiveAt: row.lastActiveAt }
+  })
+}

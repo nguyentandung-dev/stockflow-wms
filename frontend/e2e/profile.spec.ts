@@ -172,7 +172,7 @@ test('profile saves and resets in EN/VI and preserves edits on version conflicts
   await page.getByRole('button', { name: 'Reset browser language', exact: true }).click()
   expect(await page.evaluate(() => localStorage.getItem('stockflow.language'))).toBeNull()
   await page.getByLabel('Display name', { exact: true }).fill('Keep this draft')
-  await page.getByRole('button', { name: 'Security and sessions', exact: true }).click()
+  await page.getByRole('tab', { name: 'Security', exact: true }).click()
   await page.getByRole('link', { name: 'Change password', exact: true }).click()
   await expect(page.getByText('Discard unsaved changes?', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Keep editing', exact: true }).click()
@@ -202,7 +202,7 @@ test('saved account locale stays separate from the tab choice and timezone is di
   await page.goto('/account')
   await page.getByLabel(vi['Display name'], { exact: true }).focus()
   await expect(page.getByLabel(vi['Display name'], { exact: true })).toBeFocused()
-  await page.getByRole('button', { name: vi['Security and sessions'], exact: true }).click()
+  await page.getByRole('tab', { name: vi['Security'], exact: true }).click()
   await page.getByRole('button', { name: vi['Sign out'], exact: true }).click()
   await expect(page.locator('html')).toHaveAttribute('lang', 'en')
   expect(await page.evaluate(() => localStorage.getItem('stockflow.language'))).toBe('en')
@@ -216,13 +216,13 @@ test('account cards keep one primary preference action, accessible controls and 
   for (const locale of ['en', 'vi'] as const) {
     const label = (text: string) => locale === 'vi' ? vi[text] : text
     await page.locator('.language-select select').selectOption(locale)
-    await page.getByRole('button', { name: label('Profile and preferences'), exact: true }).click()
+    await page.getByRole('tab', { name: label('Profile'), exact: true }).click()
     for (const width of [1440, 375, 320]) {
       await page.setViewportSize({ width, height: 900 })
-      await expect(page.locator('.account-cards .surface')).toHaveCount(3)
+      await expect(page.locator('.account-page [role=tabpanel]:visible')).toHaveCount(1)
       expect((await page.locator('.account-page').boundingBox())!.width).toBeLessThanOrEqual(900)
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-      await expect(page.locator('.account-cards .surface').first().locator('button:not(.secondary)')).toHaveCount(1)
+      await expect(page.locator('#account-panel-profile .surface button:not(.secondary)')).toHaveCount(1)
       await expect(page.getByRole('button', { name: label('Reload preferences'), exact: true })).toHaveCount(0)
       await expect(page.locator('.account-effective')).not.toContainText('Asia/Ho_Chi_Minh')
       await expect(page.locator('.account-effective')).toContainText(label('Vietnam time (UTC+7)'))
@@ -233,7 +233,7 @@ test('account cards keep one primary preference action, accessible controls and 
       await page.keyboard.press('Tab'); await expect(page.getByRole('button', { name: label('Save preferences'), exact: true })).toBeFocused()
     }
     await expect(page.getByRole('button', { name: label('Sign out all sessions'), exact: true })).toHaveCount(0)
-    await page.getByRole('button', { name: label('Security and sessions'), exact: true }).click()
+    await page.getByRole('tab', { name: label('Security'), exact: true }).click()
     await expect(page.getByLabel(label('Display name'), { exact: true })).toBeHidden()
     await page.getByRole('button', { name: label('Sign out all sessions'), exact: true }).click()
     await expect(page.getByRole('group', { name: label('Sign out all sessions'), exact: true })).toBeVisible()

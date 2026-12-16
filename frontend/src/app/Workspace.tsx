@@ -113,7 +113,7 @@ export function Workspace() {
   const active = available.find(entry => location.pathname === '/workspace/' + entry.id)
   const groups = [...new Set(available.map(entry => entry.group))]
   const account = location.pathname.startsWith('/account')
-  const navLabel = active?.label ?? (account ? "Account security" : "Warehouse workspace")
+  const navLabel = active?.label ?? (account ? "Account Center" : "Warehouse workspace")
   return <WarehouseProvider key={JSON.stringify(user)} user={user} allowAll={active?.scope === 'all'}>
     <div className={'workspace' + (compact ? ' compact' : '') + (open ? ' nav-open' : '')}>
       <a className="skip-link" href="#main-content">{t("Skip to content")}</a>
@@ -173,7 +173,7 @@ export function Workspace() {
             <div className="workspace-account-control">
               <span aria-hidden="true">{t("Account")}</span>
               <Disclosure label={user.username}>
-                <Link to="/account">{t("Account security")}</Link>
+                <Link to="/account">{t("Account Center")}</Link>
                 <Button onClick={() => void session.logout().catch(() => undefined)}>{t("Sign out")}</Button>
               </Disclosure>
             </div>

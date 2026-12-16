@@ -23,7 +23,7 @@ test('all 23 module routes and authentication remain usable across four viewport
  for(const [name,width,height] of [['desktop',1440,900],['laptop',1280,800],['tablet',768,1024],['mobile',375,812]] as const){
   await page.setViewportSize({width,height})
   for(const module of modules){await page.goto('/workspace/'+module.id);const scope=page.getByLabel('Warehouse scope');if(module.scope==='one')await scope.selectOption('11');await expect(page.locator('main h1')).toHaveCount(1);await expect(page.getByRole('alert')).toHaveCount(0);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),name+' '+module.id+' root overflow').toBe(true);checks.push({viewport:name,module:module.id});if(name==='desktop')await page.screenshot({path:`${out}/audit-${module.id}.png`,fullPage:true})}
-  await page.goto('/account');await expect(page.getByRole('heading',{name:'Account security',exact:true})).toBeVisible();await page.goto('/account/change-password');await expect(page.locator('main h1')).toHaveCount(1)
+  await page.goto('/account');await expect(page.getByRole('heading',{name:'Account Center',exact:true})).toBeVisible();await page.goto('/account/change-password');await expect(page.locator('main h1')).toHaveCount(1)
   authenticated=false;await page.goto('/login');await expect(page.getByRole('heading',{name:'Sign in to StockFlow'})).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.screenshot({path:`${out}/after-${name}-login.png`,fullPage:true});authenticated=true
  }
  testInfo.annotations.push({type:'route-viewport-audit',description:JSON.stringify({moduleRoutes:modules.length,viewportChecks:checks.length,accountScreens:2,login:true})})

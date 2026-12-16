@@ -1,6 +1,4 @@
-import { AccountEmailForm } from '../profile/AccountEmailForm'
-import { AccountSessions } from './AccountSessions'
-import { AccountMfa, RecoveryCodeList } from './AccountMfa'
+import { RecoveryCodeList } from './AccountMfa'
 import { t, useLocale } from '../../shared/i18n/locale'
 import { useState, useId, useRef, useEffect, type FormEvent } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router'
@@ -8,9 +6,6 @@ import { flushSync } from 'react-dom'
 import { ApiError } from '../../shared/api/client'
 import { useAuth } from './auth-context'
 import { ModuleIcon } from '../../shared/ui/ModuleIcon'
-import { ProfileForm } from '../profile/ProfileForm'
-import { Button, Card } from '../../shared/ui/controls'
-import '../profile/account.css'
 import { PasswordField, passwordGuidance } from '../../shared/ui/PasswordField'
 
 function message(error: unknown, action: 'login' | 'password' | 'logout') {
@@ -144,56 +139,7 @@ export function SignIn() {
   </>
 }
 
-export function Account() {
-  const locale = useLocale()
-
-  useEffect(()=>{document.title=t("Account security | StockFlow WMS")},[locale])
-  const { session, state } = useAuth()
-  const [confirmAll, setConfirmAll] = useState(false)
-  const [accountPanel, setAccountPanel] = useState<"preferences" | "security">("preferences")
-  if (state.status !== 'authenticated') return null
-  return <div className="account-page">
-    <h1>{t("Account security")}</h1>
-    <p className="account-intro">{t('Manage your profile, display preferences and sign-in sessions.')}</p>
-    <div className="account-cards">
-    <div className="account-section-controls" role="group" aria-label={t("Account sections")}>
-      <Button aria-pressed={accountPanel === "preferences"} aria-controls="account-preferences-panel"
-        className={accountPanel === "preferences" ? undefined : "secondary"} onClick={() => setAccountPanel("preferences")}>{t("Profile and preferences")}</Button>
-      <Button aria-pressed={accountPanel === "security"} aria-controls="account-security-panel"
-        className={accountPanel === "security" ? undefined : "secondary"} onClick={() => setAccountPanel("security")}>{t("Security and sessions")}</Button>
-    </div>
-    <div id="account-preferences-panel" hidden={accountPanel !== "preferences"}><Card><ProfileForm onBlocked={() => setAccountPanel("preferences")} /></Card></div>
-    <div id="account-security-panel" hidden={accountPanel !== "security"}>
-    <Card><AccountEmailForm /></Card>
-    <Card>
-    <h2>{t('Security and sessions')}</h2>
-    <p className="account-description">{t('Manage your password and where you are signed in.')}</p>
-    <dl className="account-identity">
-      <dt>{t("Signed in as")}</dt><dd>{state.user.username}</dd>
-      <dt>{t("Roles")}</dt><dd>{state.user.roles.join(', ') || t("None assigned")}</dd>
-      <dt>{t("Warehouse access")}</dt>
-      <dd>{state.user.warehouseScope.globalAccess ? t("All authorized warehouses") :
-        t('{0} assigned', {0: state.user.warehouseScope.warehouseIds.length})}</dd>
-    </dl>
-    <div className="account-actions account-security-actions">
-      <Link to="/account/change-password">{t("Change password")}</Link>
-      <Button className="secondary" onClick={() => { void session.logout().catch(() => undefined) }}>{t("Sign out")}</Button>
-      {!confirmAll && <Button className="secondary account-session-danger" onClick={() => setConfirmAll(true)}>{t("Sign out all sessions")}</Button>}
-    </div>
-    {confirmAll && <div className="notice account-confirm" role="group" aria-label={t('Sign out all sessions')}>
-      <p>{t("Sign out of StockFlow on every device?")}</p>
-      <div className="account-actions">
-        <Button className="secondary account-session-danger" onClick={() => { void session.logout(true).catch(() => undefined) }}>{t("Confirm sign-out")}</Button>
-        <Button className="secondary" onClick={() => setConfirmAll(false)}>{t("Cancel")}</Button>
-      </div>
-    </div>}
-    <AccountSessions />
-    <AccountMfa />
-    </Card>
-    </div>
-    </div>
-  </div>
-}
+export { AccountCenter as Account } from "../profile/AccountCenter"
 
 export function ChangePassword() {
   const locale = useLocale()
