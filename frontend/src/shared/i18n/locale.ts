@@ -3,6 +3,7 @@ import { vi } from './vi'
 
 export type Locale = 'en' | 'vi'
 const storageKey = 'stockflow.language'
+const workspaceKey = 'stockflow.workspace-language'
 const listeners = new Set<() => void>()
 const englishByVietnamese = new Map(Object.entries(vi).map(([english, vietnamese]) => [vietnamese, english]))
 const canonicalEnglish = new Map(Object.keys(vi).map(english => [english.trim().toLowerCase(), english]))
@@ -11,26 +12,39 @@ function initialLocale(): Locale {
   try { return readLocale(localStorage.getItem(storageKey)) } catch { return 'en' }
 }
 let locale: Locale = initialLocale()
-let accountActive = false
+let accountId: string | null = null
+let workspaceLocale: Locale | null = null
 let displayTimeZone: 'Asia/Ho_Chi_Minh' | 'UTC' = 'Asia/Ho_Chi_Minh'
 export const browserLocale = initialLocale
 export const getDisplayTimeZone = () => displayTimeZone
 export function useDisplayTimeZone() {
   return useSyncExternalStore(callback => { listeners.add(callback); return () => { listeners.delete(callback) } }, getDisplayTimeZone, () => 'Asia/Ho_Chi_Minh' as const)
 }
+export function activateAccountPreferences(userId: string) {
+  if (accountId === userId) return
+  accountId = userId
+  workspaceLocale = null
+  try {
+    const saved = sessionStorage.getItem(workspaceKey)
+    if (saved === `${userId}:en`) workspaceLocale = 'en'
+    else if (saved === `${userId}:vi`) workspaceLocale = 'vi'
+    else sessionStorage.removeItem(workspaceKey)
+  } catch { /* The current tab can still keep an in-memory choice. */ }
+}
 export function applyAccountPreferences(language: Locale | null, zone: 'Asia/Ho_Chi_Minh' | 'UTC' | null) {
-  accountActive = true
   displayTimeZone = zone ?? 'Asia/Ho_Chi_Minh'
-  setLocale(language ?? browserLocale())
+  publishLocale(workspaceLocale ?? language ?? browserLocale())
 }
 export function clearAccountPreferences() {
-  accountActive = false
+  accountId = null
+  workspaceLocale = null
+  try { sessionStorage.removeItem(workspaceKey) } catch { /* Optional tab preference. */ }
   displayTimeZone = 'Asia/Ho_Chi_Minh'
   publishLocale(browserLocale())
 }
 export function resetBrowserLocale() {
   try { localStorage.removeItem(storageKey) } catch { /* Optional browser preference. */ }
-  if (!accountActive) publishLocale('en')
+  if (!accountId) publishLocale('en')
 }
 export const getLocale = () => locale
 export function useLocale() {
@@ -44,10 +58,13 @@ export function translate(message: string, language: Locale, values: Record<stri
 }
 export function t(message: string, values?: Record<string, unknown>): string { return translate(message, locale, values) }
 export function setLocale(value: Locale) {
-  publishLocale(value)
-  if (!accountActive) {
-    try { localStorage.setItem(storageKey, locale) } catch { /* Language still works without storage. */ }
+  if (accountId) {
+    workspaceLocale = value
+    try { sessionStorage.setItem(workspaceKey, `${accountId}:${value}`) } catch { /* Keep the in-memory choice. */ }
+  } else {
+    try { localStorage.setItem(storageKey, value) } catch { /* Language still works without storage. */ }
   }
+  publishLocale(value)
 }
 function publishLocale(value: Locale) {
   locale = readLocale(value)
