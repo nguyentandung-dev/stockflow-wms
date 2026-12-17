@@ -7,6 +7,7 @@ async function fixture(page: Page, signedIn = true, language: string | null = nu
   let version = 0
   let forceConflict = false
   let loadFailure = false
+  let profileHold: Promise<void> | undefined
   const session = () => ({ user, accessToken: 'synthetic-profile-token', tokenType: 'Bearer', accessTokenExpiresAt: new Date(Date.now() + 600000).toISOString() })
   await page.route('**/api/v1/**', async route => {
     const url = new URL(route.request().url()), path = url.pathname
@@ -18,6 +19,7 @@ async function fixture(page: Page, signedIn = true, language: string | null = nu
     else if (path.endsWith('/me')) data = user
     else if (path.endsWith('/me/email')) data = { captureEnabled: false, verifiedAddress: null, pendingAddress: null }
     else if (path.includes('/me/profile')) {
+      if (route.request().method() === 'GET') await profileHold
       if (loadFailure && route.request().method() === 'GET') status = 503
       if (route.request().method() !== 'GET') {
         const body = route.request().postDataJSON()
@@ -28,8 +30,87 @@ async function fixture(page: Page, signedIn = true, language: string | null = nu
     } else if (path.endsWith('/dashboard')) data = { generatedAt: '2026-12-12T20:01:02.123456Z', inventory: { stockedSkus: 2, activeWarehouses: 1, availableSkus: 2, zeroAvailableSkus: 0 } }
     await route.fulfill({ status, json: { success: status === 200, data } })
   })
-  return { conflict: (value: boolean) => { forceConflict = value }, failLoad: (value: boolean) => { loadFailure = value }, version: () => version, revokeReport: () => { user.permissions = [] } }
+  return {
+    conflict: (value: boolean) => { forceConflict = value },
+    failLoad: (value: boolean) => { loadFailure = value },
+    version: () => version,
+    revokeReport: () => { user.permissions = [] },
+    useAccount: (id: number, username: string) => { user.id = id; user.username = username },
+    pauseProfile: () => {
+      let resume!: () => void
+      profileHold = new Promise<void>(resolve => { resume = resolve })
+      return () => { resume(); profileHold = undefined }
+    },
+  }
 }
+
+for (const browserLanguage of ['vi', 'en'] as const) {
+  const workspaceLanguage = browserLanguage === 'vi' ? 'en' : 'vi'
+  test(`keeps ${workspaceLanguage} workspace on reload after ${browserLanguage} login`, async ({ page }) => {
+    const label = (text: string) => browserLanguage === 'vi' ? vi[text] : text
+    const api = await fixture(page, false, browserLanguage)
+    await page.goto('/login')
+    await page.locator('.language-select select').selectOption(browserLanguage)
+    await page.getByLabel(label('Username'), { exact: true }).fill('SyntheticViewer')
+    await page.getByLabel(label('Password'), { exact: true }).fill('SyntheticOnly!')
+    await page.getByRole('button', { name: label('Sign in'), exact: true }).click()
+    await expect(page.locator('.workspace-top .language-select select')).toHaveValue(browserLanguage)
+    await page.locator('.workspace-top .language-select select').selectOption(workspaceLanguage)
+
+    await page.addInitScript(() => {
+      const observer = new MutationObserver(() => {
+        const heading = document.querySelector<HTMLElement>('.workspace-main h1')
+        if (!heading?.getClientRects().length) return
+        document.documentElement.dataset.firstWorkspace = JSON.stringify([document.documentElement.lang, heading.textContent])
+        observer.disconnect()
+      })
+      observer.observe(document, { subtree: true, childList: true, attributes: true })
+    })
+    const firstWorkspace = page.locator('html')
+    const pendingProfile = page.waitForRequest('**/api/v1/me/profile?*')
+    const resume = api.pauseProfile()
+    await page.reload({ waitUntil: 'domcontentloaded' })
+    await pendingProfile
+    try {
+      await expect(page.getByRole('status')).toBeVisible({ timeout: 2000 })
+      await expect(page.locator('.workspace-top')).toHaveCount(0)
+    } finally {
+      resume()
+    }
+    const heading = workspaceLanguage === 'vi' ? vi['Warehouse workspace'] : 'Warehouse workspace'
+    await expect(firstWorkspace).toHaveAttribute('data-first-workspace', JSON.stringify([workspaceLanguage, heading]))
+    await expect(page.locator('.workspace-main h1')).toHaveText(heading)
+    await page.getByText('SyntheticViewer', { exact: true }).click()
+    await page.getByRole('button', { name: workspaceLanguage === 'vi' ? vi['Sign out'] : 'Sign out', exact: true }).click()
+    await expect(page).toHaveURL(/\/login$/)
+    await expect(firstWorkspace).toHaveAttribute('lang', browserLanguage)
+    await expect(page.locator('.language-select select')).toHaveValue(browserLanguage)
+    await page.getByLabel(label('Username'), { exact: true }).fill('SyntheticViewer')
+    await page.getByLabel(label('Password'), { exact: true }).fill('SyntheticOnly!')
+    await page.getByRole('button', { name: label('Sign in'), exact: true }).click()
+    await expect(page.locator('.workspace-top .language-select select')).toHaveValue(browserLanguage)
+  })
+}
+
+test('discards a different account’s workspace choice and settles a failed profile load', async ({ page }) => {
+  const api = await fixture(page, true, 'en')
+  await page.goto('/workspace')
+  await page.locator('.workspace-top .language-select select').selectOption('vi')
+  api.failLoad(true)
+  await page.reload()
+  await expect(page.locator('.workspace-top .language-select select')).toHaveValue('vi')
+
+  api.useAccount(2, 'OtherViewer')
+  await page.reload()
+  await expect(page.locator('.workspace-top .language-select select')).toHaveValue('en')
+  await expect(page.getByText('OtherViewer', { exact: true })).toBeVisible()
+  await expect(page.locator('.workspace-main h1')).toHaveText('Warehouse workspace')
+
+  api.useAccount(1, 'SyntheticViewer')
+  api.failLoad(false)
+  await page.reload()
+  await expect(page.locator('.workspace-top .language-select select')).toHaveValue('en')
+})
 
 test('browser reset updates effective fallback without discarding the profile draft', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('stockflow.language', 'vi'))
@@ -91,14 +172,14 @@ test('profile saves and resets in EN/VI and preserves edits on version conflicts
   await page.getByRole('button', { name: 'Reset browser language', exact: true }).click()
   expect(await page.evaluate(() => localStorage.getItem('stockflow.language'))).toBeNull()
   await page.getByLabel('Display name', { exact: true }).fill('Keep this draft')
-  await page.getByRole('button', { name: 'Security and sessions', exact: true }).click()
+  await page.getByRole('tab', { name: 'Security', exact: true }).click()
   await page.getByRole('link', { name: 'Change password', exact: true }).click()
   await expect(page.getByText('Discard unsaved changes?', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Keep editing', exact: true }).click()
   await expect(page.getByLabel('Display name', { exact: true })).toHaveValue('Keep this draft')
 })
 
-test('account locale wins after login, workspace choice stays temporary, logout restores browser and timezone is display only', async ({ page }) => {
+test('saved account locale stays separate from the tab choice and timezone is display only', async ({ page }) => {
   await fixture(page, false, 'vi')
   await page.goto('/login')
   await expect(page.locator('html')).toHaveAttribute('lang', 'en')
@@ -109,7 +190,9 @@ test('account locale wins after login, workspace choice stays temporary, logout 
   await expect(page.locator('html')).toHaveAttribute('lang', 'vi')
   await page.locator('.language-select select').selectOption('en')
   await page.goto('/account')
-  await expect(page.locator('html')).toHaveAttribute('lang', 'vi')
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+  await expect(page.getByLabel('Account language', { exact: true })).toHaveValue('vi')
+  await page.locator('.language-select select').selectOption('vi')
   await page.getByLabel(vi['Display timezone'], { exact: true }).selectOption('UTC')
   await page.getByRole('button', { name: vi['Save preferences'], exact: true }).click()
   await expect(page.getByLabel(vi['Display timezone'], { exact: true })).toHaveValue('UTC')
@@ -119,7 +202,7 @@ test('account locale wins after login, workspace choice stays temporary, logout 
   await page.goto('/account')
   await page.getByLabel(vi['Display name'], { exact: true }).focus()
   await expect(page.getByLabel(vi['Display name'], { exact: true })).toBeFocused()
-  await page.getByRole('button', { name: vi['Security and sessions'], exact: true }).click()
+  await page.getByRole('tab', { name: vi['Security'], exact: true }).click()
   await page.getByRole('button', { name: vi['Sign out'], exact: true }).click()
   await expect(page.locator('html')).toHaveAttribute('lang', 'en')
   expect(await page.evaluate(() => localStorage.getItem('stockflow.language'))).toBe('en')
@@ -133,13 +216,13 @@ test('account cards keep one primary preference action, accessible controls and 
   for (const locale of ['en', 'vi'] as const) {
     const label = (text: string) => locale === 'vi' ? vi[text] : text
     await page.locator('.language-select select').selectOption(locale)
-    await page.getByRole('button', { name: label('Profile and preferences'), exact: true }).click()
+    await page.getByRole('tab', { name: label('Profile'), exact: true }).click()
     for (const width of [1440, 375, 320]) {
       await page.setViewportSize({ width, height: 900 })
-      await expect(page.locator('.account-cards .surface')).toHaveCount(3)
+      await expect(page.locator('.account-page [role=tabpanel]:visible')).toHaveCount(1)
       expect((await page.locator('.account-page').boundingBox())!.width).toBeLessThanOrEqual(900)
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-      await expect(page.locator('.account-cards .surface').first().locator('button:not(.secondary)')).toHaveCount(1)
+      await expect(page.locator('#account-panel-profile .surface button:not(.secondary)')).toHaveCount(1)
       await expect(page.getByRole('button', { name: label('Reload preferences'), exact: true })).toHaveCount(0)
       await expect(page.locator('.account-effective')).not.toContainText('Asia/Ho_Chi_Minh')
       await expect(page.locator('.account-effective')).toContainText(label('Vietnam time (UTC+7)'))
@@ -150,7 +233,7 @@ test('account cards keep one primary preference action, accessible controls and 
       await page.keyboard.press('Tab'); await expect(page.getByRole('button', { name: label('Save preferences'), exact: true })).toBeFocused()
     }
     await expect(page.getByRole('button', { name: label('Sign out all sessions'), exact: true })).toHaveCount(0)
-    await page.getByRole('button', { name: label('Security and sessions'), exact: true }).click()
+    await page.getByRole('tab', { name: label('Security'), exact: true }).click()
     await expect(page.getByLabel(label('Display name'), { exact: true })).toBeHidden()
     await page.getByRole('button', { name: label('Sign out all sessions'), exact: true }).click()
     await expect(page.getByRole('group', { name: label('Sign out all sessions'), exact: true })).toBeVisible()

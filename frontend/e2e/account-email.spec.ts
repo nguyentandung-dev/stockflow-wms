@@ -33,6 +33,7 @@ test('account email request and verification in Vietnamese', async ({ page }) =>
     await route.fulfill({ json: { success: true, data } })
   })
   await page.goto('/account')
+  await page.getByRole('tab', { name: vi['Security'], exact: true }).click()
   await page.getByLabel(vi['New email address']).fill(address)
   await page.getByRole('button', { name: vi['Request verification code'] }).press('Enter')
   await expect(page.getByText(address, { exact: true })).toBeVisible()

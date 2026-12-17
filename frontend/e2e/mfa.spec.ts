@@ -29,7 +29,7 @@ test('enroll with a manual key and require two-factor proof on the next sign-in'
     await route.fulfill({ status, json: { success: status === 200, data } })
   })
   await page.goto('/account')
-  await page.getByRole('button', { name: vi['Security and sessions'], exact: true }).press('Enter')
+  await page.getByRole('tab', { name: vi['Security'], exact: true }).press('Enter')
   await page.getByRole('button', { name: vi['Manage two-factor authentication'] }).press('Enter')
   const mfa = page.getByRole('region', { name: vi['Two-factor authentication'] })
   await mfa.getByLabel(vi['Current password'], { exact: true }).fill('synthetic-password')

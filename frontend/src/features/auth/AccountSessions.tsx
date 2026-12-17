@@ -2,21 +2,9 @@ import { useState } from 'react'
 import { useAuth } from './auth-context'
 import { t, useLocale } from '../../shared/i18n/locale'
 import { Button } from '../../shared/ui/controls'
+import { decodeSessions, type OwnSession } from './contracts'
 
-type OwnSession = { id: string; current: boolean; startedAt: string; lastActiveAt: string }
-
-function decodeSessions(value: unknown): OwnSession[] {
-  if (!Array.isArray(value)) throw new Error('Invalid session inventory')
-  return value.map(row => {
-    if (!row || typeof row.id !== 'string' || !/^[0-9a-f-]{36}$/.test(row.id) ||
-        typeof row.current !== 'boolean' || typeof row.startedAt !== 'string' ||
-        typeof row.lastActiveAt !== 'string' || !Number.isFinite(Date.parse(row.startedAt)) ||
-        !Number.isFinite(Date.parse(row.lastActiveAt))) throw new Error('Invalid session inventory')
-    return { id: row.id, current: row.current, startedAt: row.startedAt, lastActiveAt: row.lastActiveAt }
-  })
-}
-
-export function AccountSessions() {
+export function AccountSessions({ onCountChange }: { onCountChange: (count: number) => void }) {
   const locale = useLocale()
   const { session } = useAuth()
   const [rows, setRows] = useState<OwnSession[]>()
@@ -26,10 +14,16 @@ export function AccountSessions() {
   const format = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' })
   const read = () => session.api({ path: '/me/sessions', decode: decodeSessions })
 
+  async function refreshRows() {
+    const next = await read()
+    setRows(next)
+    onCountChange(next.length)
+  }
+
   async function load() {
     setBusy(true)
     setError('')
-    try { setRows(await read()) } catch { setError('Sessions could not be loaded.') }
+    try { await refreshRows() } catch { setError('Sessions could not be loaded.') }
     finally { setBusy(false) }
   }
 
@@ -40,7 +34,7 @@ export function AccountSessions() {
       if (row.current) await session.logout()
       else {
         await session.api({ path: `/me/sessions/${row.id}`, method: 'DELETE', decode: () => undefined })
-        setRows(await read())
+        await refreshRows()
       }
       setSelected(undefined)
     } catch { setError('Session sign-out could not be confirmed.') }

@@ -11,7 +11,7 @@ const InventoryPage = lazy(() => import('../features/inventory/InventoryPage').t
 const WarehousePage = lazy(() => import('../features/inventory/WarehousePage').then(module => ({default: module.WarehousePage})))
 const CatalogPage = lazy(() => import('../features/catalog/CatalogPage').then(module => ({default: module.CatalogPage})))
 import {isCatalogModule} from '../features/catalog/contracts'
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useParams } from 'react-router'
 import {useAuth} from '../features/auth/auth-context'
 import type { CurrentUser } from '../features/auth/contracts'
@@ -71,7 +71,7 @@ export function Workspace() {
   const sidebar = useRef<HTMLElement>(null)
   const main=useRef<HTMLElement>(null)
   const body=useRef<HTMLDivElement>(null)
-  useEffect(() => {
+  useLayoutEffect(() => {
     const media = window.matchMedia('(max-width:768px)')
     const element = body.current
     const sync = () => { if (element) element.inert = open && media.matches }
@@ -80,7 +80,9 @@ export function Workspace() {
       setTooltip(undefined)
       if (!media.matches) setOpen(false)
     }
-    sync(); media.addEventListener('change', resize)
+    sync()
+    if (open && media.matches) sidebar.current?.querySelector('a')?.focus()
+    media.addEventListener('change', resize)
     return () => { media.removeEventListener('change', resize); if (element) element.inert = false }
   }, [open])
   const previousPath=useRef(location.pathname)
@@ -113,7 +115,7 @@ export function Workspace() {
   const active = available.find(entry => location.pathname === '/workspace/' + entry.id)
   const groups = [...new Set(available.map(entry => entry.group))]
   const account = location.pathname.startsWith('/account')
-  const navLabel = active?.label ?? (account ? "Account security" : "Warehouse workspace")
+  const navLabel = active?.label ?? (account ? "Account Center" : "Warehouse workspace")
   return <WarehouseProvider key={JSON.stringify(user)} user={user} allowAll={active?.scope === 'all'}>
     <div className={'workspace' + (compact ? ' compact' : '') + (open ? ' nav-open' : '')}>
       <a className="skip-link" href="#main-content">{t("Skip to content")}</a>
@@ -162,10 +164,7 @@ export function Workspace() {
       <div ref={body} className="workspace-body">
         <header className="workspace-top">
           <Button ref={mobileToggle} className="mobile-toggle secondary" aria-label={t("Toggle navigation")} aria-controls="workspace-navigation"
-            aria-expanded={open} onClick={() => {
-              setOpen(!open)
-              if (!open) requestAnimationFrame(() => sidebar.current?.querySelector('a')?.focus())
-            }}><ModuleIcon name="menu" /></Button>
+            aria-expanded={open} onClick={() => setOpen(!open)}><ModuleIcon name="menu" /></Button>
           <span className="workspace-context">{t(navLabel)}</span>
           <div className="workspace-top-controls">
             <ScopeSelect allowAll={active?.scope === 'all'} />
@@ -173,7 +172,7 @@ export function Workspace() {
             <div className="workspace-account-control">
               <span aria-hidden="true">{t("Account")}</span>
               <Disclosure label={user.username}>
-                <Link to="/account">{t("Account security")}</Link>
+                <Link to="/account">{t("Account Center")}</Link>
                 <Button onClick={() => void session.logout().catch(() => undefined)}>{t("Sign out")}</Button>
               </Disclosure>
             </div>

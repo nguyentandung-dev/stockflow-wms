@@ -15,7 +15,7 @@ function decodeEmail(value: unknown): EmailView {
   return { captureEnabled, verifiedAddress, pendingAddress }
 }
 
-export function AccountEmailForm() {
+export function AccountEmailForm({ onVerificationStatus }: { onVerificationStatus: (verified: boolean | null) => void }) {
   const { session } = useAuth()
   const language = useLocale()
   const [view, setView] = useState<EmailView>()
@@ -27,10 +27,18 @@ export function AccountEmailForm() {
   useEffect(() => {
     const controller = new AbortController()
     void session.api({ path: '/me/email', decode: decodeEmail, signal: controller.signal })
-      .then(result => { if (!controller.signal.aborted) setView(result) })
-      .catch(() => { if (!controller.signal.aborted) setError('Email status could not be loaded.') })
+      .then(result => {
+        if (controller.signal.aborted) return
+        setView(result)
+        onVerificationStatus(result.verifiedAddress !== null)
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return
+        onVerificationStatus(null)
+        setError('Email status could not be loaded.')
+      })
     return () => controller.abort()
-  }, [session])
+  }, [session, onVerificationStatus])
 
   async function submit(event: FormEvent, action: 'request' | 'verify', target = address) {
     event.preventDefault()
@@ -41,6 +49,7 @@ export function AccountEmailForm() {
       const result = await session.api({ path: `/me/email/${action}`, method: 'POST',
         body: action === 'request' ? { address: target, language } : { code: code.trim() }, decode: decodeEmail })
       setView(result)
+      onVerificationStatus(result.verifiedAddress !== null)
       setCode('')
       if (action === 'request') setAddress('')
       setFeedback(action === 'request' ? 'Verification code captured locally.' : 'Email verified.')

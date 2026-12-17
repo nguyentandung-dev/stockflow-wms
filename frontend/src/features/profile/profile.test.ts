@@ -1,7 +1,7 @@
 import { afterEach, expect, it } from 'vitest'
 import { parse } from 'lossless-json'
 import { decodeProfile } from './contracts'
-import { applyAccountPreferences, clearAccountPreferences, getDisplayTimeZone, getLocale, setLocale } from '../../shared/i18n/locale'
+import { activateAccountPreferences, applyAccountPreferences, clearAccountPreferences, getDisplayTimeZone, getLocale, setLocale } from '../../shared/i18n/locale'
 import { businessTimestamp } from '../../shared/ui/value-presentation'
 
 afterEach(() => { clearAccountPreferences(); setLocale('en') })
@@ -13,10 +13,13 @@ it('distinguishes unset overrides from effective defaults and keeps exact versio
   expect(() => decodeProfile({ ...p, version: 1 })).toThrow()
   expect(() => decodeProfile(parse('{"version":0,"overrides":{},"effective":{}}'))).toThrow()
 })
-it('keeps temporary workspace language in memory and restores safe defaults', () => {
+it('keeps workspace language separate from account defaults', () => {
+  activateAccountPreferences('1')
   applyAccountPreferences('vi', 'UTC')
   expect(getLocale()).toBe('vi'); expect(getDisplayTimeZone()).toBe('UTC')
   setLocale('en'); expect(getLocale()).toBe('en')
+  applyAccountPreferences('vi', 'UTC')
+  expect(getLocale()).toBe('en')
   clearAccountPreferences(); expect(getDisplayTimeZone()).toBe('Asia/Ho_Chi_Minh')
 })
 it('changes timestamp display only and preserves business dates and fractional digits', () => {

@@ -76,6 +76,17 @@ test('redesign keeps scoped audit queries and blind counts on narrow screens', a
   await page.goto('/workspace')
   await expect(page.getByRole('navigation', { name: 'Workspace module index' })).toHaveCount(0)
   const menu = page.getByRole('button', { name: 'Toggle navigation' })
+  // Exercise Escape before the browser can run an opening animation frame.
+  await menu.focus()
+  const now = Date.now()
+  await page.clock.install({ time: now })
+  await page.clock.pauseAt(now + 60_000)
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Escape')
+  await expect(menu).toHaveAttribute('aria-expanded', 'false')
+  await expect(menu).toBeFocused()
+  await page.clock.resume()
+
   await menu.press('Enter')
   const nav = page.getByRole('navigation', { name: 'Modules' })
   await expect(nav.getByRole('link', { name: 'Users', exact: true })).toHaveCount(0)

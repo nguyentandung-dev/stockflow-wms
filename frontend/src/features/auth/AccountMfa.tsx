@@ -4,17 +4,10 @@ import { t, useLocale } from '../../shared/i18n/locale'
 import { Button } from '../../shared/ui/controls'
 import { PasswordField } from '../../shared/ui/PasswordField'
 import { useAuth } from './auth-context'
-import { decodeVoid } from './contracts'
+import { decodeStatus, decodeVoid, type MfaStatus } from './contracts'
 import { decodeRecoveryCodes } from './session'
 
-type Status = { enrolled: boolean; available: boolean }
 type Enrollment = { manualKey: string; expiresAt: string }
-
-function decodeStatus(value: unknown): Status {
-  if (!value || typeof value !== 'object' || !('enrolled' in value) || !('available' in value) ||
-      typeof value.enrolled !== 'boolean' || typeof value.available !== 'boolean') throw new TypeError()
-  return { enrolled: value.enrolled, available: value.available }
-}
 
 function decodeEnrollment(value: unknown): Enrollment {
   if (!value || typeof value !== 'object' || !('manualKey' in value) || !('expiresAt' in value) ||
@@ -52,7 +45,7 @@ export function RecoveryCodeList({ codes, dismiss }: { codes: string[]; dismiss:
 export function AccountMfa() {
   const locale = useLocale()
   const { session, state } = useAuth()
-  const [status, setStatus] = useState<Status>()
+  const [status, setStatus] = useState<MfaStatus>()
   const [enrollment, setEnrollment] = useState<Enrollment>()
   const [codes, setCodes] = useState<string[]>()
   const [action, setAction] = useState<'disable' | 'recovery-codes'>()

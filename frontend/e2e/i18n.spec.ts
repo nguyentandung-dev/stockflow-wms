@@ -82,7 +82,7 @@ test('every existing module and account screen smoke in EN/VI at desktop and nar
       }
     }
     await page.goto('/account')
-    await expect(page.getByRole('heading', { name: locale === 'en' ? 'Account security' : vi['Account security'], exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: locale === 'en' ? 'Account Center' : vi['Account Center'], exact: true })).toBeVisible()
     await expect(page.locator('.disclosure > summary')).toHaveText('Password')
     await page.goto('/account/change-password')
     await expect(page.getByLabel(locale === 'en' ? 'Current password' : vi['Current password'], { exact: true })).toBeVisible()
