@@ -1,3 +1,4 @@
+import { useLocation, useSearchParams } from 'react-router'
 import { useLocale } from '../shared/i18n/locale'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import type { CurrentUser } from '../features/auth/contracts'
@@ -14,7 +15,13 @@ export function WarehouseProvider({ user, allowAll, children }: { user: CurrentU
   const discover = user.permissions.includes('WAREHOUSE_READ') &&
     (user.warehouseScope.globalAccess || user.warehouseScope.warehouseIds.length > 0)
   const [result, setResult] = useState<Result>({ status: 'loading', options: [] })
-  const [selection, select] = useState('')
+  const storageKey = 'stockflow.warehouse.' + user.id
+  const { pathname } = useLocation()
+  const [params, setParams] = useSearchParams()
+  const explicit = pathname === '/workspace/locations' ? params.get('warehouse') : null
+  const [selection, select] = useState(() => {
+    try { return sessionStorage.getItem(storageKey) ?? '' } catch { return '' }
+  })
   const [attempt, refresh] = useState(0)
   const [revision, revise] = useState(0)
   const scopedRequests = useRef(new AbortController())
@@ -55,17 +62,30 @@ export function WarehouseProvider({ user, allowAll, children }: { user: CurrentU
   }, [attempt, discover, session, user])
 
   const status = discover ? result.status : user.permissions.includes('WAREHOUSE_READ') ? 'ready' : 'unavailable'
-  const current = status === 'ready' && eligibleScope(selection, result.options, allowAll) ? selection : ''
+  const candidate = explicit ?? selection
+  const current = status === 'ready' && eligibleScope(candidate, result.options, allowAll) ? candidate : ''
+  useEffect(() => {
+    if (status !== 'ready') return
+    try {
+      if (eligibleScope(selection, result.options, true)) sessionStorage.setItem(storageKey, selection)
+      else sessionStorage.removeItem(storageKey)
+    } catch { /* Storage may be disabled. Keep the in-memory choice. */ }
+  }, [selection, result.options, status, storageKey])
   return <WarehouseContext.Provider value={{
     options: result.options, status, selection: current,
     choose(value, allowAll) {
       if (value === current || (value && !eligibleScope(value, result.options, allowAll))) return
       invalidate()
+      if (explicit !== null) {
+        const next = new URLSearchParams(params)
+        next.delete('warehouse')
+        next.delete('id')
+        setParams(next, { replace: true })
+      }
       select(value)
     },
     retry() {
       invalidate()
-      select('')
       setResult({ status: 'loading', options: [] })
       refresh(value => value + 1)
     },

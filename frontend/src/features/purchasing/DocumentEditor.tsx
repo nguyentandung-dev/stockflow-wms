@@ -85,10 +85,20 @@ export function DocumentEditor({kind,detail,sourceId,close,saved}:{kind:Kind;det
     else if(header)body.clearNote=true
     const changes=lines.filter(line=>!line.original||JSON.stringify(line.values)!==JSON.stringify(receipt?{...line.original,...facts(line.original.conversion)}:line.original))
     body.lines=changes.map(line=>{
-      const quantity=text(line.values[receipt?'enteredQuantity':'quantity'])
-      exactDecimal(quantity,14,6,true)
-      if(!receipt&&line.values.unitPrice)exactDecimal(text(line.values.unitPrice),14,6,true)
-      return lineInputs(kind,line.values,line.original)
+      const values={...line.values}
+      const quantityKey=receipt?'enteredQuantity':'quantity'
+      function validate(field:string,label:string){
+        const value=text(values[field]).trim()
+        try { exactDecimal(value,14,6,true) }
+        catch(error){
+          if(!(error instanceof Error))throw error
+          throw new Error(t("Line ")+(lines.indexOf(line)+1)+' - '+label+' - '+error.message,{cause:error})
+        }
+        values[field]=value
+      }
+      validate(quantityKey,t("Quantity"))
+      if(!receipt&&values.unitPrice)validate('unitPrice',(sales?t("Sales"):t("Purchase"))+t(" unit price (VND)"))
+      return lineInputs(kind,values,line.original)
     })
     if(removed.length)body.removeLineIds=removed.map(int64)
     setBusy(true);setError('')
@@ -136,7 +146,7 @@ export function DocumentEditor({kind,detail,sourceId,close,saved}:{kind:Kind;det
       {!receipt&&commercial&&<label>{sales?t("Sales"):t("Purchase")} {t(" unit price (VND)")}<Input required={!line.original} inputMode="decimal" value={text(line.values.unitPrice)}
         onChange={event=>update(line.key,'unitPrice',event.target.value)}/></label>}
       {resolve&&<ConversionPreview key={JSON.stringify(line.values)} productId={receipt?text(sourceLines.find(item=>item.id===line.values.purchaseOrderLineId)?.productId):text(line.values.productId)}
-        unitId={text(line.values[receipt?'enteredUnitId':'orderUnitId'])} quantity={text(line.values[receipt?'enteredQuantity':'quantity'])}/>}
+        unitId={text(line.values[receipt?'enteredUnitId':'orderUnitId'])} quantity={text(line.values[receipt?'enteredQuantity':'quantity']).trim()}/>}
       {line.original&&<details><summary>{t("Saved conversion snapshot")}</summary><FactView value={receipt?facts(line.original.conversion):line.original}/></details>}
       <Button className="secondary" onClick={()=>{unsaved.current=true;setDirty(true);if(line.original)setRemoved(ids=>[...ids,text(line.original!.id)]);setLines(current=>current.filter(item=>item.key!==line.key))}}>{t("Remove line")}</Button>
     </fieldset>)}

@@ -16,9 +16,8 @@ export function WarehousePage({ locations=false }: { locations?: boolean }) {
 
   const { state } = useAuth()
   const scope=useWarehouseScope()
-  const [params]=useSearchParams()
   const grants=state.status==='authenticated'?state.user.permissions:[]
-  const warehouse=params.get('warehouse')??scope.selection
+  const warehouse=scope.selection
   if(locations && (!warehouse || warehouse==='all')) return <><PageHeader title={t("Locations")}/><EmptyState>{t("Select an authorized warehouse or open Locations from warehouse detail.")}</EmptyState></>
   return <WarehouseRecords key={String(locations)+warehouse+JSON.stringify(state)} resource={locations?'locations':'warehouses'}
     base={locations?`/warehouses/${warehouse}/locations`:'/warehouses'} warehouse={warehouse} grants={grants}/>

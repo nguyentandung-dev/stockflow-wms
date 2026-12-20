@@ -75,8 +75,10 @@ function SalesWorkspace({issue,warehouse,grants}:{issue:boolean;warehouse:string
   <label>{t("Status")}<Select name="status"><option value="">{t("All")}</option>{['DRAFT','PENDING_APPROVAL','CONFIRMED','COMPLETED','CANCELLED'].map(v=><option key={v} value={v}>{t(v)}</option>)}</Select></label>
   <details className="advanced-filters"><summary>{t("Dates and sorting")}</summary><div className="catalog-filters"><label>{t("Created from (ISO)")}<Input name="createdFrom"/></label><label>{t("Created before (ISO)")}<Input name="createdBefore"/></label>
   <label>{t("Sort")}<Select name="sort">{['createdAt,desc','createdAt,asc','code,asc','code,desc','status,asc','status,desc'].map(v=><option key={v} value={v}>{t(v)}</option>)}</Select></label>
-  </div></details><Button type="submit">{t("Apply filters")}</Button></form>
-  {grants.includes(prefix+'_CREATE')&&<Button onClick={()=>setEdit(true)}>{t("Create draft")}</Button>}
+  </div></details>
+  <div className="catalog-actions"><Button type="submit">{t("Apply filters")}</Button>
+     {grants.includes(prefix+'_CREATE')&&<Button type="button" onClick={()=>setEdit(true)}>{t("Create draft")}</Button>}
+  </div></form>
  </Card>}
  {!result.data?<ReadFeedback error={result.error} retry={result.refresh}/>:id&&header?
  text(header.warehouseId)!==warehouse?<EmptyState>{t("Select the document’s authorized warehouse.")}</EmptyState>:<>
