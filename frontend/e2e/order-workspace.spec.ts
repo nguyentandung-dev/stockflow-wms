@@ -18,11 +18,58 @@ async function fixture(page: Page) {
       path.includes('/auth/') ? { user, accessToken: 'fixture', tokenType: 'Bearer',
         accessTokenExpiresAt: new Date(Date.now()+600000).toISOString() } :
       path.endsWith('/purchase-orders/99') || route.request().method() === 'POST' ? order :
-      /\/(sales-orders|purchase-orders|locations)$/.test(path) ? { content: [], totalElements: 0 } :
+      /\/(sales-orders|purchase-orders|stock-transfers|stock-adjustments|locations)$/.test(path) ? { content: [], totalElements: 0 } :
       { content, totalElements: 2 }
     await route.fulfill({ json: { success: true, data } })
   })
   return { user, requests, scope: page.locator('.scope-field select') }
+}
+
+for (const [route, permission] of [['stock-transfers', 'STOCK_TRANSFER'], ['stock-adjustments', 'STOCK_ADJUSTMENT']]) {
+  test(route + ' hides draft creation without create permission', async ({ page }) => {
+    const { user, scope } = await fixture(page)
+    user.permissions.push(permission + '_READ')
+    await page.goto('/workspace/' + route)
+    await scope.selectOption('12')
+    await expect(page.locator('.operation-filters [type=submit]')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Create draft' })).toHaveCount(0)
+  })
+
+  for (const language of ['en','vi']) for (const width of [1440,375,320]) {
+    test(`${route} actions in ${language} at ${width}px`, async ({ page }) => {
+      const { user, requests, scope } = await fixture(page)
+      user.permissions.push(permission + '_READ', permission + '_CREATE')
+      await page.setViewportSize({ width, height: 900 })
+      await page.addInitScript(locale => localStorage.setItem('stockflow.language', locale), language)
+      await page.goto('/workspace/' + route)
+      await scope.selectOption('12')
+      const form = page.locator('.operation-filters')
+      const code = form.locator('[name=code]')
+      const apply = form.getByRole('button', { name: language === 'vi' ? 'Áp dụng bộ lọc' : 'Apply filters' })
+      const create = form.getByRole('button', { name: language === 'vi' ? 'Tạo bản nháp' : 'Create draft' })
+      await code.fill('FILTER')
+      const a = (await apply.boundingBox())!
+      const b = (await create.boundingBox())!
+      const fields = await form.locator('input,select').evaluateAll(nodes =>
+        nodes.map(node => node.getBoundingClientRect().toJSON()))
+      expect(a.y - Math.max(...fields.map(field => field.bottom))).toBeGreaterThanOrEqual(12)
+      expect(b.x >= a.x + a.width + 10 || b.y >= a.y + a.height + 10).toBe(true)
+      if (width === 1440) {
+        expect(new Set(fields.map(field => field.bottom)).size).toBe(1)
+        expect(a.y).toBe(b.y)
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+      const submitted = () => requests.filter(url => url.pathname.endsWith('/' + route))
+        .map(url => url.searchParams.get('code'))
+      await apply.click()
+      await expect.poll(submitted).toContain('FILTER')
+      await code.fill('UNSUBMITTED')
+      await expect(create).toHaveAttribute('type', 'button')
+      await create.click()
+      await expect(page.getByRole('dialog')).toBeVisible()
+      expect(submitted()).not.toContain('UNSUBMITTED')
+    })
+  }
 }
 
 test('reload validates saved scope per account and honors Locations links', async ({page}) => {
@@ -40,8 +87,14 @@ test('reload validates saved scope per account and honors Locations links', asyn
   await expect(scope).toBeEnabled()
   await expect(scope).toHaveValue('')
   user.id = 42
+  // Finish the authorized read before measuring requests after revocation.
+  const restored = page.waitForResponse(response => {
+    const url = new URL(response.url())
+    return url.pathname.endsWith('/sales-orders') && url.searchParams.get('warehouseId') === '12'
+  })
   await page.reload()
   await expect(scope).toHaveValue('12')
+  await restored
   user.warehouseScope.warehouseIds = [11]
   requests.length = 0
   await page.reload()

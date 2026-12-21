@@ -18,6 +18,7 @@ import type { CurrentUser } from '../features/auth/contracts'
 import { Button, Card, Disclosure, EmptyState, ErrorState, FeatureBoundary,Loading, PageHeader, Select, Status, Unauthorized } from '../shared/ui/controls'
 import { canOpen, modules } from './navigation'
 import { WarehouseProvider } from './WarehouseProvider'
+import { WorkspaceLoadingBar, WorkspacePage } from './WorkspaceLoading'
 import { allWarehouses, useWarehouseScope } from './warehouse-scope'
 import { ModuleIcon } from '../shared/ui/ModuleIcon'
 import { LanguageSelect } from '../shared/i18n/LanguageSelect'
@@ -115,6 +116,7 @@ export function Workspace() {
   const active = available.find(entry => location.pathname === '/workspace/' + entry.id)
   const groups = [...new Set(available.map(entry => entry.group))]
   const account = location.pathname.startsWith('/account')
+  const workspace = location.pathname.startsWith('/workspace')
   const navLabel = active?.label ?? (account ? "Account Center" : "Warehouse workspace")
   return <WarehouseProvider key={JSON.stringify(user)} user={user} allowAll={active?.scope === 'all'}>
     <div className={'workspace' + (compact ? ' compact' : '') + (open ? ' nav-open' : '')}>
@@ -179,7 +181,11 @@ export function Workspace() {
           </div>
         </header>
         <main ref={main} id="main-content" tabIndex={-1} className="workspace-main">
-          <FeatureBoundary key={location.pathname}><Suspense fallback={<Loading>{t("Loading module…")}</Loading>}><Outlet /></Suspense></FeatureBoundary>
+          <FeatureBoundary key={location.pathname}>
+            <Suspense fallback={<>{workspace && <WorkspaceLoadingBar />}<Loading>{t("Loading module…")}</Loading></>}>
+              {workspace ? <WorkspacePage><Outlet /></WorkspacePage> : <Outlet />}
+            </Suspense>
+          </FeatureBoundary>
         </main>
       </div>
     </div>

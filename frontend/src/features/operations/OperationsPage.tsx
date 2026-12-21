@@ -79,7 +79,7 @@ function OperationWorkspace({kind,warehouse,grants,userId}:{kind:OperationKind;w
   <PageHeader title={transfer?t("Stock transfers"):t("Stock adjustments")}/>
   {error&&<Notification error>{t(error)}</Notification>}
   {id?<Button onClick={()=>{setParams({});setError('')}}>{t("Back to list")}</Button>:<Card>
-   <form className="catalog-filters" onSubmit={filter}>
+   <form className="catalog-filters operation-filters" onSubmit={filter}>
     <label>{t("Exact code")}<Input name="code" maxLength={60}/></label>
     {transfer&&<label>{t("Source warehouse")}<Select name="sourceWarehouseId" defaultValue={warehouse}><option value="">{t("Any authorized source")}</option>
       {scope.options.map(item=><option key={item.id} value={item.id}>{item.code} · {item.name}</option>)}</Select></label>}
@@ -87,9 +87,11 @@ function OperationWorkspace({kind,warehouse,grants,userId}:{kind:OperationKind;w
       {scope.options.map(item=><option key={item.id} value={item.id}>{item.code} · {item.name}</option>)}</Select></label>}
     <label>{t("Status")}<Select name="status"><option value="">{t("All")}</option>{['DRAFT','PENDING_APPROVAL','CONFIRMED','COMPLETED','CANCELLED'].map(v=><option key={v} value={v}>{t(v)}</option>)}</Select></label>
     <label>{t("Sort")}<Select name="sort">{['createdAt,desc','createdAt,asc','code,asc','code,desc'].map(v=><option key={v} value={v}>{t(v)}</option>)}</Select></label>
-    <Button type="submit">{t("Apply filters")}</Button>
+    <div className="catalog-actions">
+      <Button type="submit">{t("Apply filters")}</Button>
+      {grants.includes(prefix+'_CREATE')&&<Button type="button" onClick={()=>setEdit(true)}>{t("Create draft")}</Button>}
+    </div>
    </form>
-   {grants.includes(prefix+'_CREATE')&&<Button onClick={()=>setEdit(true)}>{t("Create draft")}</Button>}
   </Card>}
   {!result.data?<ReadFeedback error={result.error} retry={result.refresh}/>:!scopeAllowed?<EmptyState>{t("Both active transfer warehouses must be authorized.")}</EmptyState>:
    id&&document?<>

@@ -14,6 +14,15 @@ import {ReportFilters} from './ReportFilters'
 import {BusinessValue} from '../../shared/ui/BusinessValue'
 import {ReportCell} from './ReportCell'
 import {DistributionChart} from './CountChart'
+import {isExactNumeric} from '../../shared/ui/value-presentation'
+
+function quantityDisplay(value: Facts[string] | undefined) {
+  if (!isExactNumeric(value)) return value
+  const [whole, fraction] = value.split('.')
+  const digits = fraction?.replace(/0+$/, '')
+  return digits ? whole + '.' + digits : whole
+}
+
 export function ReportsPage(){
   useLocale()
 
@@ -65,6 +74,7 @@ function ReportWorkspace({kind,grants,available}:{kind:ReportKind;grants:string[
  }
  const dataRows=result.data?rows(result.data.rows):[]
  const columns=[...new Set(dataRows.flatMap(row=>Object.keys(row)))]
+ const isQuantity=(key:string)=>kind==='inventory-quantities'&&['physical','reserved','available'].includes(key)
  function label(key:string){return key==='commercial'?t("Commercial amount (frozen terms)"):key==='postingValue'?kind==='purchasing'?t("Receipt acquisition value"):t("Issue inventory value"):heading(key)}
  return <><PageHeader title={t("Reporting center")}/><nav className="report-tabs" aria-label={t("Report projections")}>{available.map(value=><Link aria-current={kind===value?'page':undefined} key={value} to={'/workspace/reports?report='+value}>{t(reports[value].label)}</Link>)}</nav>
  <Card><h2>{t(reports[kind].label)}</h2><p>{t("Scope: ")}{warehouseId?t('Warehouse')+' '+warehouseId:t("all authorized active warehouses")}{t(". Quantities retain product and base-unit identity. Ordering is fixed by the report; pages use server cursors.")}</p>
@@ -76,8 +86,15 @@ function ReportWorkspace({kind,grants,available}:{kind:ReportKind;grants:string[
  <div className="report-toolbar"><h2>{t("Report results")}</h2><span>{t("Generated ")}<BusinessValue value={text(result.data.generatedAt)||text(result.data.asOf)} date/></span><Button aria-busy={exporting} disabled={exporting} onClick={()=>void download()}>{exporting?t("Exporting CSV…"):t("Export CSV")}</Button></div>
  {exportStatus&&<p role="status">{exportStatus}</p>}
  {kind==='warehouses'&&dataRows.some(row=>row.stockedSkuCount!==undefined)&&<DistributionChart rows={dataRows}/>}
- {!dataRows.length?<EmptyState>{t("No admitted facts match this report. An empty export contains headers only.")}</EmptyState>:<div className="table-scroll report-results" role="region" tabIndex={0} aria-label={t(reports[kind].label)+t(" results; scroll horizontally for more columns")}><table><caption>{t(reports[kind].label)} {t(" · current authorized page")}</caption><thead><tr>{columns.map(key=><th scope="col" key={key}>{label(key)}</th>)}<th scope="col">{t("Evidence and navigation")}</th></tr></thead><tbody>
- {dataRows.map((row,index)=><tr key={index}>{columns.map(key=><td key={key}><ReportCell field={key} value={row[key]} row={row}/></td>)}<td><Button onClick={()=>setSelected(row)}>{t("View row details")}</Button><RelatedDocument row={row} kind={kind}/></td></tr>)}
+ {!dataRows.length?<EmptyState>{t("No admitted facts match this report. An empty export contains headers only.")}</EmptyState>:<div className="table-scroll report-results" role="region" tabIndex={0} aria-label={t(reports[kind].label)+t(" results; scroll horizontally for more columns")}><table><caption>{t(reports[kind].label)} {t(" · current authorized page")}</caption><thead><tr>
+ {columns.map(key=><th scope="col" key={key} className={isQuantity(key)?'numeric-cell':undefined}>{label(key)}</th>)}
+ <th scope="col">{t("Evidence and navigation")}</th></tr></thead><tbody>
+ {dataRows.map((row,index)=><tr key={index}>{columns.map(key=>{
+   const quantity=isQuantity(key)
+   return <td key={key} className={quantity?'numeric-cell':undefined}>
+     <ReportCell field={key} value={quantity?quantityDisplay(row[key]):row[key]} row={row}/>
+   </td>
+ })}<td><Button onClick={()=>setSelected(row)}>{t("View row details")}</Button><RelatedDocument row={row} kind={kind}/></td></tr>)}
  </tbody></table></div>}
  <div className="pagination"><Button disabled={!cursor} onClick={()=>{setCursor('');setHistory([])}}>{t("First report page")}</Button><Button disabled={!history.length} onClick={()=>{setCursor(history.at(-1)??'');setHistory(history.slice(0,-1))}}>{t("Previous report page")}</Button>{text(result.data.nextCursor)&&<Button onClick={()=>{setHistory([...history,cursor]);setCursor(text(result.data!.nextCursor))}}>{t("Next report page")}</Button>}<span>{t("Page ")}{history.length+1} | {dataRows.length} {t(" rows loaded. No cross-page total is implied.")}</span></div>
  </Card>}

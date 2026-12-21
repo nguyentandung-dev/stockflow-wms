@@ -51,6 +51,10 @@ body { font-family:var(--font-ui); }
 .table-scroll tbody tr:hover { background:#f6f4f0; }
 .table-scroll td.numeric-cell,.exact-value { font-variant-numeric:tabular-nums; white-space:nowrap; overflow-wrap:normal; word-break:normal; }
 .table-scroll td.numeric-cell { text-align:right; }
+/* Account identifiers share a leading edge even when Table detects numeric text. */
+.table-scroll .account-table :is(th,td):first-child {
+  width:1%; padding:8px 10px; white-space:nowrap; text-align:left; font-variant-numeric:tabular-nums;
+}
 .table-scroll td button { min-height:30px; padding:3px 8px; }
 .table-scroll :is(code,.reference-label) { white-space:nowrap; overflow-wrap:normal; }
 .table-scroll td:has(.fact-disclosure) { min-width:11rem; }
@@ -103,6 +107,30 @@ dialog .pagination:last-child { position:sticky; bottom:-16px; background:var(--
 .advanced-filters[open] > .catalog-filters { margin-top:12px; }
 .primary-filter-group { display:contents; }
 .advanced-filter-group { grid-column:1/-1; min-width:0; }
+/* Keep lookup hints below the fields without moving adjacent controls. */
+.catalog-filters > .catalog-actions { grid-column:1/-1; margin:0; }
+:is(.catalog-filters,.primary-filter-group) > .reference-picker {
+  padding:0; border:0; background:transparent; grid-template-columns:minmax(0,1fr);
+}
+:is(.catalog-filters,.primary-filter-group) > .reference-picker > .catalog-actions {
+  grid-column:1/-1; min-width:0;
+}
+@media (min-width:769px) {
+  .catalog-filters:has(> .reference-picker, > .primary-filter-group > .reference-picker) {
+    container-type:inline-size;
+    grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));
+  }
+  .catalog-filters:has(> .reference-picker) > label,
+  .primary-filter-group:has(> .reference-picker) > label {
+    align-self:start;
+  }
+  /* Two 240px tracks and the gap must fit inside this particular form. */
+  @container (min-width:492px) {
+    :is(.catalog-filters,.primary-filter-group) > .reference-picker {
+      grid-column:span 2; grid-template-columns:subgrid; column-gap:12px; align-items:end;
+    }
+  }
+}
 .entity-reference { display:inline-flex; flex-direction:column; gap:2px; line-height:1.3; max-width:24rem; }
 .entity-reference strong { font-size:.8125rem; }
 .entity-reference small { color:var(--steel); font-size:.75rem; }

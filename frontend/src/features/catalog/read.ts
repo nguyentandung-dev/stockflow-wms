@@ -4,6 +4,7 @@ import { ApiError } from '../../shared/api/client'
 import { useAuth } from '../auth/auth-context'
 import type { Path } from './contracts'
 import {sharedRead} from '../../shared/api/inflight'
+import {useInitialPageRead} from '../../app/page-load'
 
 type Result<T> = { path: Path; key: string; data?: T; error?: unknown }
 
@@ -13,6 +14,7 @@ export function useCatalogRead<T>(path: Path | null, revision: number, decode: (
   const [result, setResult] = useState<Result<T>>()
   const decodeResponse = useEffectEvent(decode)
   const key = JSON.stringify([path, revision, retry])
+  useInitialPageRead(!deduplicate && path !== null && result?.key !== key)
   useEffect(() => {
     if (!path) return
     const pending = new AbortController()

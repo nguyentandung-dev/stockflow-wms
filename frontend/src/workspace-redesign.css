@@ -1,4 +1,15 @@
 /* Workspace presentation. Use the existing StockFlow palette. */
+.workspace-loading-bar {
+  position:fixed; inset:0 0 auto; height:3px; z-index:100;
+  pointer-events:none; overflow:hidden; background:var(--kraft);
+}
+.workspace-loading-bar::after {
+  content:""; display:block; height:100%; background:var(--cardboard);
+}
+@media(prefers-reduced-motion:no-preference) {
+  .workspace-loading-bar::after { width:35%; animation:workspace-loading 1.2s ease-in-out infinite; }
+  @keyframes workspace-loading { from { transform:translateX(-100%); } to { transform:translateX(286%); } }
+}
 .workspace {
   --redesign-gutter: 24px;
   font-family: system-ui, "Segoe UI", Arial, sans-serif;
@@ -34,6 +45,110 @@
 .stocktaking-records td details { margin-block-start: 6px; }
 .redesign-records td dl { margin: 4px 0; }
 .redesign-records td dd { margin-inline-start: 0; }
+
+.operation-filters { row-gap:var(--space-4); }
+.operation-filters > .catalog-actions { gap:var(--space-3); }
+@media(max-width:768px) {
+  .operation-filters > .catalog-actions > button { flex:1 1 9rem; }
+}
+
+.report-filters { align-items:start; }
+@media(min-width:1024px) {
+  .catalog-filters.report-filters:has(> .primary-filter-group > .reference-picker) {
+    grid-template-columns:repeat(auto-fit,minmax(200px,1fr));
+  }
+}
+.report-filters .primary-filter-group > .reference-picker { align-items:start; }
+.report-actions {
+  grid-column:1/-1; display:flex; flex-wrap:wrap; align-items:end; gap:12px;
+}
+.report-actions label { min-width:8rem; }
+.report-actions a {
+  display:inline-flex; align-items:center; justify-content:center; min-height:var(--control-height);
+  padding:6px 12px; border:1px solid var(--cardboard); border-radius:var(--radius);
+  color:var(--steel-dark); background:var(--kraft); text-decoration:none;
+}
+.report-actions a:hover { text-decoration:underline; }
+.report-tabs a,.report-toolbar > span { min-width:0; max-width:100%; overflow-wrap:anywhere; }
+.report-toolbar .business-timestamp { white-space:normal; overflow-wrap:anywhere; }
+.report-results { overflow-x:auto; max-inline-size:100%; }
+.report-results table { min-width:max-content; }
+.report-results th.numeric-cell { text-align:right; }
+@media(max-width:768px) {
+  .report-actions > * { flex:1 1 12rem; }
+  .report-actions a { min-height:var(--control-touch); }
+}
+
+/* Users and audit share compact actions, without changing other filter forms. */
+:is(.account-filters,.audit-toolbar) .filter-buttons,.audit-pages {
+  display:flex; flex-wrap:wrap; gap:8px;
+}
+.account-access,.audit-context {
+  display:flex; flex-wrap:wrap; align-items:baseline; gap:6px 20px;
+  font-size:var(--text-label); color:var(--steel); overflow-wrap:anywhere;
+}
+.account-access {
+  padding:8px 12px; margin:0 0 16px; background:var(--warehouse-gray);
+  border-inline-start:3px solid var(--cardboard);
+}
+.account-access strong,.audit-context strong { color:var(--steel-dark); }
+.account-access details[open] { flex-basis:100%; min-width:0; }
+.access-modules {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr)); gap:16px;
+}
+.access-modules h3 { margin:0; font-size:var(--text-label); }
+.access-modules ul { padding:0; margin:4px 0; list-style:none; }
+.access-modules code { font:var(--text-small)/1.6 var(--font-mono); }
+.assignment-filter { grid-column:1/-1; overflow-wrap:anywhere; }
+.assignment-filter > summary span {
+  display:inline-block; max-width:100%; margin-inline-start:10px;
+  padding:2px 6px; background:var(--warehouse-gray); border-radius:var(--radius);
+}
+.assignment-filter > p { margin:6px 0 10px; color:var(--steel); font-size:var(--text-label); }
+.assignment-filter .catalog-filters { max-width:40rem; }
+:is(.account-access,.assignment-filter,.audit-filters,.audit-events) summary {
+  cursor:pointer; font-weight:600; color:var(--steel-dark); padding-block:6px;
+}
+.audit-toolbar { display:grid; gap:6px 12px; grid-template-columns:minmax(0,1fr); }
+.audit-toolbar :is(label,.reference-picker) { min-width:0; }
+.audit-toolbar > .reference-picker { padding:0; background:transparent; border:0; }
+.audit-toolbar small { font-weight:400; color:var(--steel); }
+.audit-filters { gap:6px; }
+.audit-context { justify-content:space-between; }
+.audit-events time { font-variant-numeric:tabular-nums; }
+.audit-events summary:focus-visible { outline-offset:-2px; }
+.audit-events dt { font-weight:600; margin-top:6px; }
+.audit-events dd,.audit-events .status-label { overflow-wrap:anywhere; max-width:100%; }
+.audit-pages { margin-top:12px; }
+@media(min-width:1024px) {
+  .catalog-filters.account-filters {
+    grid-template-columns:minmax(0,1.4fr) repeat(2,minmax(0,1fr)) auto;
+  }
+  .account-filters:not(:has([name=roleId])) { grid-template-columns:repeat(2,minmax(0,18rem)) auto; }
+  .audit-toolbar {
+    grid-template-columns:minmax(0,16rem) minmax(0,18rem) max-content;
+    grid-template-rows:auto auto auto;
+  }
+  .audit-toolbar > label {
+    grid-row:1/3; grid-template-rows:subgrid;
+  }
+  .audit-toolbar > label:has(small) { grid-row:1/4; }
+  .audit-toolbar > .filter-buttons { grid-row:2; grid-column:3; align-self:end; }
+  .audit-toolbar:has(> .reference-picker) { grid-template-columns:minmax(0,15rem) minmax(0,28rem) max-content; }
+  .audit-toolbar > .reference-picker {
+    grid-row:1/4; grid-template-rows:subgrid; grid-template-columns:repeat(2,minmax(0,1fr));
+    align-self:stretch; gap:6px 12px;
+  }
+  .audit-toolbar > .reference-picker > label { grid-row:1/3; grid-template-rows:subgrid; }
+  .audit-toolbar > .reference-picker > .catalog-actions { grid-column:1/-1; }
+  .audit-events time { white-space:nowrap; }
+}
+@media(max-width:1023px) {
+  .audit-toolbar,.catalog-filters.account-filters { grid-template-columns:minmax(0,1fr); row-gap:12px; }
+  :is(.account-filters,.audit-toolbar) .filter-buttons > button { flex:1 1 8rem; }
+  .account-access details { flex-basis:100%; }
+  .assignment-filter > summary span { display:block; width:fit-content; margin:6px 0 0; }
+}
 .redesign-quantity { font-variant-numeric: tabular-nums; }
 .workspace-sidebar-heading { display: flex; align-items: center; gap: 4px; }
 .workspace-sidebar-heading .workspace-brand { min-width: 0; flex: 1; }
